@@ -37,6 +37,42 @@ def save_rgba_gif(rgba_frames, path: str, duration: int = 65):
     pal[0].save(path, save_all=True, append_images=pal[1:], duration=duration, loop=0, transparency=255, disposal=2, optimize=False)
 
 
+
+def generate_banner_only(hex_color: str, out_gif_path: str):
+    """Fast ~180ms generator for per-guild custom accent animated equalizer GIFs."""
+    hi = parse_hex(hex_color)
+    lo = tuple(max(18, int(c * 0.45)) for c in hi)
+    bg = tuple(max(6, int(c * 0.06)) for c in hi)
+    os.makedirs(os.path.dirname(os.path.abspath(out_gif_path)), exist_ok=True)
+    W, H, BARS, FRAMES = 600, 28, 46, 20
+    frames = []
+    for f in range(FRAMES):
+        ph = 2.0 * math.pi * f / FRAMES
+        base = Image.new("RGB", (W, H), bg)
+        gl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        gd, bd = ImageDraw.Draw(gl), ImageDraw.Draw(base)
+        bd.line([(0, 0), (W, 0)], fill=tuple(min(255, c + 18) for c in bg))
+        step = (W - 36) / BARS
+        bw = max(4, int(step * 0.56))
+        amps = []
+        for i in range(BARS):
+            n = (i / (BARS - 1)) * 2.0 - 1.0
+            env = 0.42 + 0.58 * math.cos(n * math.pi * 0.5) ** 1.3
+            amp = max(0.14, min(1.0, (0.62 * (0.5 + 0.5 * math.sin(ph + i * 0.48)) + 0.38 * (0.5 + 0.5 * math.cos(ph * 2.0 - i * 0.85))) * env))
+            amps.append(amp)
+            bh = max(4, int(amp * (H - 8)))
+            x0, y0 = int(18 + i * step), (H - bh) // 2
+            gd.rounded_rectangle([x0 - 1, y0 - 1, x0 + bw + 1, y0 + bh + 1], radius=3, fill=hi + (135,))
+        comp = Image.alpha_composite(base.convert("RGBA"), gl.filter(ImageFilter.GaussianBlur(3.0))).convert("RGB")
+        cd = ImageDraw.Draw(comp)
+        for i, amp in enumerate(amps):
+            bh = max(4, int(amp * (H - 8)))
+            x0, y0 = int(18 + i * step), (H - bh) // 2
+            cd.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], radius=2, fill=lerp_rgb(lo, hi, amp))
+        frames.append(comp.quantize(colors=64, method=Image.Quantize.MEDIANCUT))
+    frames[0].save(out_gif_path, save_all=True, append_images=frames[1:], duration=55, loop=0, optimize=True)
+
+
 def generate_theme(theme: str, hex_color: str, out_dir: str):
     hi = parse_hex(hex_color)
     lo = tuple(max(18, int(c * 0.45)) for c in hi)

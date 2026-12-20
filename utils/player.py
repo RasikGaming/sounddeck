@@ -46,6 +46,7 @@ class MusicPlayer:
         self._volume = 1.0
         self.dsp_mode = "studio"
         self.guild_accent_color: discord.Color | None = None
+        self.guild_banner_path: str = ""
         self.always_on_247: bool = False
         self.sponsorblock_enabled: bool = True
         self._defaults_applied: bool = False
@@ -139,10 +140,13 @@ class MusicPlayer:
         if len(hex_c) == 6:
             try:
                 self.guild_accent_color = discord.Color(int(hex_c, 16))
+                gp = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'guilds', f'eq-{hex_c.upper()}.gif')
+                self.guild_banner_path = gp if os.path.isfile(gp) else ''
             except ValueError:
                 self.guild_accent_color = None
         else:
             self.guild_accent_color = None
+            self.guild_banner_path = ''
         self.always_on_247 = bool(gs.get("always_on_247", False))
         self.sponsorblock_enabled = bool(gs.get("sponsorblock", True))
         if force or not self._defaults_applied:

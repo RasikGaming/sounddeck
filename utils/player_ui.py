@@ -367,11 +367,15 @@ class StudioPlayerLayout(ui.LayoutView):
             else getattr(b, "banner_url", "")
         )
         if not banner_url:
-            theme = getattr(b, "asset_theme", "sounddeck")
-            fname = f"eq-{theme}.gif"
-            fpath = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", fname)
-            if os.path.isfile(fpath):
-                banner_url = f"attachment://{fname}"
+            g_bp = getattr(p, "guild_banner_path", "")
+            if g_bp and os.path.isfile(g_bp):
+                banner_url = f"attachment://{os.path.basename(g_bp)}"
+            else:
+                theme = getattr(b, "asset_theme", "sounddeck")
+                fname = f"eq-{theme}.gif"
+                fpath = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", fname)
+                if os.path.isfile(fpath):
+                    banner_url = f"attachment://{fname}"
         if banner_url:
             children.append(ui.MediaGallery(discord.MediaGalleryItem(media=banner_url)))
 
@@ -459,7 +463,7 @@ class StudioPlayerLayout(ui.LayoutView):
                 _CBButton(
                     self._on_shuffle,
                     emoji=ui_ico(b, "shuffle", "🔀"),
-                    label="Shuffle",
+                    label="Mix",
                     style=discord.ButtonStyle.secondary,
                     custom_id="cv2_shuffle",
                 ),

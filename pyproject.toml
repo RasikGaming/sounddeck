@@ -1,6 +1,6 @@
 [project]
 name = "sounddeck"
-version = "1.1.2"
+version = "1.1.3"
 description = "Studio-grade open-source Discord music engine with Components V2 UI, dual Native/Lavalink v4.3+ backends, and zero-CDN animated assets."
 license = { text = "AGPL-3.0-only" }
 requires-python = ">=3.11"

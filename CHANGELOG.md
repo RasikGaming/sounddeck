@@ -1,4 +1,8 @@
 # Changelog
+## v1.1.3 - 2026-12-20
+- Per-guild dynamic animated equalizer banner generation on /config accent_color.
+- Bumped MATCHER_VERSION=4, blocked caching raw .m3u8 streams, and tightened mobile Row 1 ('Mix') label.
+
 ## v1.1.2 - 2026-12-20
 - Fixed Lavalink flat metadata bypass (no local yt-dlp format error or slowed SoundCloud hijack).
 - Fixed loadFailed premature-retry loop, mobile QueueFinished button label ('Auto'), Dockerfile curl -4 timeouts, and added Lavalink OAuth2/poToken env support.

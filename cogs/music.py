@@ -148,9 +148,10 @@ class MusicCog(commands.Cog):
                 send_files = []
                 if not getattr(self.brand, 'banner_url', ''):
                     theme_n = getattr(self.brand, 'asset_theme', 'sounddeck')
-                    bp = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', f'eq-{theme_n}.gif')
+                    g_bp = getattr(player, 'guild_banner_path', '')
+                    bp = g_bp if (g_bp and os.path.isfile(g_bp)) else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', f'eq-{theme_n}.gif')
                     if os.path.isfile(bp):
-                        send_files.append(discord.File(bp, filename=f'eq-{theme_n}.gif'))
+                        send_files.append(discord.File(bp, filename=os.path.basename(bp)))
                 msg = await ctx.channel.send(view=layout, files=send_files) if send_files else await ctx.channel.send(view=layout)
                 player.controller_message = msg
                 player.controller_channel = msg.channel.id

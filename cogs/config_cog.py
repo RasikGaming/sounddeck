@@ -1,4 +1,7 @@
 """Per-guild /config dashboard for SoundDeck (live-applied to active player)."""
+import asyncio
+import os
+
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -82,9 +85,25 @@ class ConfigCog(commands.Cog):
                 updates["prefix"] = prefix.strip()
 
             gs = await db.update_guild_settings(ctx.guild.id, **updates)
+            if updates.get("accent_color"):
+                hex_u = updates["accent_color"].lstrip("#").upper()
+                g_gif = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "guilds", f"eq-{hex_u}.gif")
+                if not os.path.isfile(g_gif):
+                    try:
+                        from scripts.generate_assets import generate_banner_only
+                        await asyncio.get_running_loop().run_in_executor(None, generate_banner_only, hex_u, g_gif)
+                    except Exception:
+                        pass
+
             player = getattr(self.bot, "_players", {}).get(ctx.guild.id)
             if player:
                 await player.apply_guild_settings(force=("default_volume" in updates or "default_dsp" in updates))
+                if "accent_color" in updates and player.controller_message:
+                    try:
+                        await player.controller_message.delete()
+                    except discord.HTTPException:
+                        pass
+                    player.controller_message = None
                 if "default_volume" in updates:
                     await player.set_volume(player.volume)
                 if "default_dsp" in updates and player.current:

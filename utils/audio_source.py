@@ -46,7 +46,7 @@ from utils.universal_links import (
 )
 
 # Bump this integer whenever search/scoring rules change to auto-invalidate stale mappings!
-MATCHER_VERSION = 3
+MATCHER_VERSION = 4
 
 # ── Global IPv4 RAM DNS Cache (Bounded at 512 entries) ────────────────
 _ORIG_GETADDRINFO = socket.getaddrinfo
@@ -309,6 +309,8 @@ def _vault_store(cache_key: str, res: dict, vid_id: str = ""):
         now = int(time.time())
         s_url = res.get("stream_url", "")
         is_local = bool(s_url and os.path.isfile(s_url))
+        if ".m3u8" in s_url and not is_local:
+            return
         prev = _VAULT_INDEX["by_key"].get(cache_key) or {}
         plays = int(prev.get("plays", 0)) + 1
 
