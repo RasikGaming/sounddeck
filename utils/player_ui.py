@@ -218,6 +218,7 @@ class TrackAddedLayout(ui.LayoutView):
                 if removed
                 else f"**{self.track.title}** is no longer in the queue."
             ),
+            color=getattr(self, "accent_color", b.color),
         )
         try:
             await interaction.edit_original_response(view=done)

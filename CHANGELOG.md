@@ -1,4 +1,8 @@
 # Changelog
+## v1.1.8 - 2026-12-20
+- Propagated guild accent color to TrackAddedLayout (remove/bump) and /grab DM card.
+- Hardened _send_v2 layout recoloring.
+
 ## v1.1.7 - 2026-12-20
 - Eliminated all cyan emoji leaks on custom-themed servers via get_guild_themed_icon.
 - Made mobile Lyrics button icon-only [🎤] to permanently eliminate [≡ Queue] truncation.

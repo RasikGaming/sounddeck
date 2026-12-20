@@ -76,10 +76,10 @@ class MusicCog(commands.Cog):
     async def _send_v2(
         self, ctx: commands.Context, layout: discord.ui.LayoutView, persistent_prefix: bool = False
     ):
-        if ctx.guild and isinstance(layout, StudioCardLayout):
+        if ctx.guild:
             g_col = await get_guild_color(self.brand, ctx.guild.id)
-            for item in layout.children:
-                if getattr(item, "accent_colour", None) == self.brand.color and g_col != self.brand.color:
+            for item in getattr(layout, "children", []):
+                if hasattr(item, "accent_colour") and item.accent_colour != self.brand.error_color:
                     item.accent_colour = g_col
         try:
             if ctx.interaction is not None:
@@ -930,12 +930,14 @@ class MusicCog(commands.Cog):
             if player.is_paused
             else f"-# **Live Stream:** Seeked seamlessly at `{b.pipeline}`."
         )
+        col = getattr(player, "guild_accent_color", None) or self.brand.color
         return self._card(
             f"{clk}  {b.symbol} STUDIO TRANSPORT • {action_title}",
             f"**[{player.current.title}]({player.current.webpage_url})**\n"
             f"`{self._format_time(old_pos)}` ➔ **`{self._format_time(new_pos)}`** (`{sign}{int(abs(delta))}s`)\n\n"
             f"{player.get_progress_bar()}\n\n"
             f"{state_note}",
+            color=col,
         )
 
     @commands.hybrid_command(name="seek")
