@@ -146,6 +146,29 @@ def generate_theme(theme: str, hex_color: str, out_dir: str):
     kcd.ellipse([204, 204, 308, 308], fill=knob_core + (255,))
     kglow.resize((128, 128), Image.Resampling.LANCZOS).save(os.path.join(emo, f"knob_{theme}.png"))
 
+    # Universal monochrome white EQ & scrub knob (used automatically when a guild overrides accent_color)
+    meq = []
+    for f in range(16):
+        ph = 2.0 * math.pi * f / 16
+        img = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        for idx in range(5):
+            amp = 0.25 + 0.75 * (0.5 + 0.5 * math.sin(ph + idx * 1.25))
+            bh = int(amp * 94)
+            col = lerp_rgb((160, 168, 182), (245, 248, 255), amp) + (255,)
+            d.rounded_rectangle([14 + idx * 21, 112 - bh, 28 + idx * 21, 112], radius=6, fill=col)
+        meq.append(img)
+    save_rgba_gif(meq, os.path.join(emo, "eq_mono.gif"), duration=65)
+
+    mk = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+    mkd = ImageDraw.Draw(mk)
+    mkd.ellipse([114, 114, 398, 398], fill=(225, 232, 245, 195))
+    mk = mk.filter(ImageFilter.GaussianBlur(42))
+    mkc = ImageDraw.Draw(mk)
+    mkc.ellipse([158, 158, 354, 354], fill=(225, 232, 245, 255))
+    mkc.ellipse([204, 204, 308, 308], fill=(255, 255, 255, 255))
+    mk.resize((128, 128), Image.Resampling.LANCZOS).save(os.path.join(emo, "knob_mono.png"))
+
     WHT, DIM, RED = (242, 245, 250, 255), (180, 188, 200, 185), (255, 58, 86, 255)
 
     def make_icon(fname, draw_fn):

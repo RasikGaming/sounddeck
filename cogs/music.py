@@ -13,6 +13,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from utils.config import get_guild_color
 from utils.database import db
 from utils.permissions import check_control_access, parse_import_payload
 from utils.player import MusicPlayer
@@ -46,6 +47,7 @@ class MusicCog(commands.Cog):
         body: str,
         *,
         error: bool = False,
+        color: discord.Color | None = None,
         thumbnail: str = "",
         banner: str = "",
         link_buttons: list[tuple[str, str]] | None = None,
@@ -55,7 +57,7 @@ class MusicCog(commands.Cog):
             b,
             title,
             body,
-            color=(b.error_color if error else b.color),
+            color=(b.error_color if error else (color or b.color)),
             thumbnail=thumbnail,
             banner=banner,
             link_buttons=link_buttons,
@@ -74,6 +76,11 @@ class MusicCog(commands.Cog):
     async def _send_v2(
         self, ctx: commands.Context, layout: discord.ui.LayoutView, persistent_prefix: bool = False
     ):
+        if ctx.guild and isinstance(layout, StudioCardLayout):
+            g_col = await get_guild_color(self.brand, ctx.guild.id)
+            for item in layout.children:
+                if getattr(item, "accent_colour", None) == self.brand.color and g_col != self.brand.color:
+                    item.accent_colour = g_col
         try:
             if ctx.interaction is not None:
                 await ctx.send(view=layout, ephemeral=True)
@@ -361,7 +368,8 @@ class MusicCog(commands.Cog):
     async def logs(self, ctx: commands.Context, user: discord.Member = None):
         """View listening stats, user play counts & top tracks."""
         await ctx.defer(ephemeral=True)
-        layout = StudioLogsLayout(self.brand, ctx.guild, target_user=user)
+        g_col = await get_guild_color(self.brand, ctx.guild.id if ctx.guild else None)
+        layout = StudioLogsLayout(self.brand, ctx.guild, target_user=user, color=g_col)
         await layout.rebuild_async()
         await self._send_v2(ctx, layout, persistent_prefix=True)
 
@@ -876,7 +884,7 @@ class MusicCog(commands.Cog):
             await self._send_v2(ctx, self._error_card("You have no liked songs saved."))
             return
         await self._send_v2(
-            ctx, LikedSongLayout(self, ctx, ctx.author.id, rows), persistent_prefix=True
+            ctx, LikedSongLayout(self, ctx, ctx.author.id, rows, color=await get_guild_color(self.brand, ctx.guild.id if ctx.guild else None)), persistent_prefix=True
         )
 
     @commands.hybrid_command(name="removelike", aliases=["unlike"])

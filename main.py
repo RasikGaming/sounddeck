@@ -1,5 +1,5 @@
 """
-SoundDeck v1.1.3 — Unified Launcher (single | fleet | public) & Zero-CDN Asset Engine
+SoundDeck v1.1.4 — Unified Launcher (single | fleet | public) & Zero-CDN Asset Engine
 """
 
 import os
@@ -93,8 +93,10 @@ async def _wait_for_internet():
 def _emoji_manifest(theme: str) -> dict[str, tuple[str, str]]:
     return {
         "eq_live": (f"eq_{theme}", f"eq_{theme}.gif"),
+        "eq_mono": ("eq_mono", "eq_mono.gif"),
         "loading": (f"load_{theme}", f"load_{theme}.gif"),
         "knob": (f"knob_{theme}", f"knob_{theme}.png"),
+        "knob_mono": ("knob_mono", "knob_mono.png"),
         "prev": ("btn_prev", "btn_prev.png"),
         "play": ("btn_play", "btn_play.png"),
         "pause": ("btn_pause", "btn_pause.png"),
@@ -471,7 +473,7 @@ async def launch_fleet():
     if not configs:
         print("ERROR: No BOT_1_TOKEN found in .env. Run 'python setup.py' first.", file=sys.stderr, flush=True)
         sys.exit(1)
-    print(f"[startup] Launching SoundDeck v1.1.3 | mode={BOT_MODE} | backend={AUDIO_BACKEND} | bots={len(configs)}", flush=True)
+    print(f"[startup] Launching SoundDeck v1.1.4 | mode={BOT_MODE} | backend={AUDIO_BACKEND} | bots={len(configs)}", flush=True)
     registry: dict[int, SoundDeckBot] = {}
     try:
         await asyncio.gather(*(supervise_bot(c, registry) for c in configs))

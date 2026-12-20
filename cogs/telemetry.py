@@ -10,7 +10,7 @@ from discord import ui
 from discord.ext import commands
 
 from utils.audio_source import get_cache_stats
-from utils.config import BOT_MODE, BOT_OWNER_IDS, AUDIO_BACKEND, detect_cpu_label, detect_ram_mb
+from utils.config import AUDIO_BACKEND, BOT_MODE, BOT_OWNER_IDS, detect_cpu_label, detect_ram_mb, get_guild_color
 from utils.lavalink_player import get_backend_player as get_player
 from utils.player_ui import StudioCardLayout, b_ico
 
@@ -60,8 +60,10 @@ class TelemetryCog(commands.Cog):
         vol_ico = b_ico(b, "vol", "🔊")
 
         ws_latency = self.bot.latency * 1000
+        g_col = await get_guild_color(b, ctx.guild.id if ctx.guild else None)
         init_card = StudioCardLayout(
             b,
+            color=g_col,
             f"{net_ico}  {b.symbol} {b.name} • NETWORK LATENCY",
             f"{net_ico} **Gateway:** `{ws_latency:.1f} ms`\n{clk_ico} **REST RTT:** `Measuring...`",
         )
@@ -80,6 +82,7 @@ class TelemetryCog(commands.Cog):
 
         final_card = StudioCardLayout(
             b,
+            color=g_col,
             f"{net_ico}  {b.symbol} {b.name} • NETWORK LATENCY",
             (
                 f"{net_ico} **Gateway:** `{ws_latency:.1f} ms`\n"
@@ -146,8 +149,8 @@ class TelemetryCog(commands.Cog):
                 fleet_lines.append(f"◌ **{bn}** — `Connecting...`")
 
         hw_block = (
-            f"{cpu_ico} **Silicon:** `{host_cpu}` • `{arch}` • `{cpu_pct}% load`\n"
-            f"{ram_ico} **ECC Memory:** `{mem_mb:.1f} MB` / `{total_ram_mb:,} MB` • `Zero-Drag`\n"
+            f"{cpu_ico} **Silicon:** `{host_cpu}` • `{cpu_pct}% load`\n"
+            f"{ram_ico} **Memory:** `{mem_mb:.1f} MB` / `{total_ram_mb:,} MB`\n"
             f"{ram_ico} **Top-100 Vault:** `{cstats['tracks']}/{cstats.get('max_tracks', 100)} tracks` • `{cstats['used_mb']:.1f}/{cstats['cap_mb']:.0f} MB` • `{cstats['hit_rate']:.0f}% hits`\n"
             f"{clk_ico} **Uptime:** `{self._format_uptime()}`  •  {dsp_ico} **Backend:** `{AUDIO_BACKEND}`  •  `{active_dsp}`"
         )
@@ -163,7 +166,7 @@ class TelemetryCog(commands.Cog):
             fleet_block = f"{net_ico} **Gateway:** `{ws_latency:.1f}ms`  •  **Voice UDP:** `{voice_str}`"
 
         children: list = [
-            ui.TextDisplay(f"### {cpu_ico}  {b.symbol} {b.name} • SOUNDDECK TELEMETRY"),
+            ui.TextDisplay(f"### {cpu_ico}  {b.symbol} {b.name} • TELEMETRY"),
             ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
             ui.TextDisplay(hw_block),
             ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
@@ -174,7 +177,7 @@ class TelemetryCog(commands.Cog):
         children.append(ui.TextDisplay(f"-# {b.footer}"))
 
         layout = ui.LayoutView(timeout=None)
-        layout.add_item(ui.Container(*children, accent_colour=b.color))
+        layout.add_item(ui.Container(*children, accent_colour=await get_guild_color(b, ctx.guild.id if ctx.guild else None)))
         if ctx.interaction is not None:
             await ctx.send(view=layout, ephemeral=True)
         else:

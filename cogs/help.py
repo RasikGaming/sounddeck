@@ -6,6 +6,7 @@ import discord
 from discord import ui
 from discord.ext import commands
 
+from utils.config import get_guild_color
 from utils.player_ui import b_ico, ui_ico
 
 
@@ -21,10 +22,11 @@ class _HelpBtn(ui.Button):
 class StudioHelpLayout(ui.LayoutView):
     """Interactive 4-tab user-friendly command guide."""
 
-    def __init__(self, brand, timeout: int = 180):
+    def __init__(self, brand, color: discord.Color | None = None, timeout: int = 180):
         super().__init__(timeout=timeout)
         self.brand = brand
         self.tab = "playback"
+        self.accent_color = color or brand.color
         self.rebuild()
 
     def _get_page(self) -> tuple[str, str]:
@@ -128,10 +130,11 @@ class StudioHelpLayout(ui.LayoutView):
             ),
             ui.TextDisplay(f"-# Supports both `/` slash commands and `{b.prefix}` prefix • {b.footer}"),
         ]
-        self.add_item(ui.Container(*children, accent_colour=b.color))
+        self.add_item(ui.Container(*children, accent_colour=self.accent_color))
 
     async def _tab_playback(self, interaction: discord.Interaction, _btn):
         self.tab = "playback"
+        self.accent_color = color or brand.color
         self.rebuild()
         await interaction.response.edit_message(view=self)
 
@@ -165,7 +168,8 @@ class HelpCog(commands.Cog):
     async def help_cmd(self, ctx: commands.Context):
         """Explore all music commands, audio filters, and controls."""
         await ctx.defer(ephemeral=True)
-        layout = StudioHelpLayout(self.brand)
+        g_col = await get_guild_color(self.brand, ctx.guild.id if ctx.guild else None)
+        layout = StudioHelpLayout(self.brand, color=g_col)
         if ctx.interaction is not None:
             await ctx.send(view=layout, ephemeral=True)
         else:

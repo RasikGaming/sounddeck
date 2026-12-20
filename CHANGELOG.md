@@ -1,4 +1,9 @@
 # Changelog
+## v1.1.4 - 2026-12-20
+- Applied /config accent_color globally across /stats, /ping, /help, /lyrics, /logs, and command cards.
+- Added universal monochrome eq_mono & knob_mono icons so custom guild colors never clash with cyan emojis.
+- Polished /stats labels (removed duplicate arch, double brand name, and private host terms).
+
 ## v1.1.3 - 2026-12-20
 - Per-guild dynamic animated equalizer banner generation on /config accent_color.
 - Bumped MATCHER_VERSION=4, blocked caching raw .m3u8 streams, and tightened mobile Row 1 ('Mix') label.

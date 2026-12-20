@@ -173,7 +173,7 @@ class TrackAddedLayout(ui.LayoutView):
             )
         )
         children.append(ui.TextDisplay(f"-# {b.footer}"))
-        accent = (getattr(self.player, 'guild_accent_color', None) or b.color) if hasattr(self, 'player') else b.color
+        accent = getattr(self, 'accent_color', None) or (getattr(self.player, 'guild_accent_color', None) if hasattr(self, 'player') else None) or b.color
         self.add_item(ui.Container(*children, accent_colour=accent))
 
     async def _on_play_now(self, interaction: discord.Interaction, _btn):
@@ -268,7 +268,7 @@ class LikeReceiptLayout(ui.LayoutView):
             )
         )
         children.append(ui.TextDisplay(f"-# Only visible to you • {b.footer}"))
-        accent = (getattr(self.player, 'guild_accent_color', None) or b.color) if hasattr(self, 'player') else b.color
+        accent = getattr(self, 'accent_color', None) or (getattr(self.player, 'guild_accent_color', None) if hasattr(self, 'player') else None) or b.color
         self.add_item(ui.Container(*children, accent_colour=accent))
 
     async def _on_open_vault(self, interaction: discord.Interaction, _btn):
@@ -309,7 +309,8 @@ class StudioPlayerLayout(ui.LayoutView):
             return
 
         is_paused = p.is_paused
-        eq_emoji = b_ico(b, "eq_live", "")
+        eq_key = "eq_mono" if getattr(p, "guild_accent_color", None) is not None else "eq_live"
+        eq_emoji = b_ico(b, eq_key, "") or b_ico(b, "eq_live", "")
         eq_bars = p.get_animated_eq()
         dot = p.get_live_dot()
 
@@ -532,7 +533,7 @@ class StudioPlayerLayout(ui.LayoutView):
         pipe_tag = "`48kHz Opus`" if p.dsp_mode == "studio" else f"`48kHz` • `{dsp_name}`"
         children.append(ui.TextDisplay(f"-# {b.footer}  •  {pipe_tag}"))
 
-        accent = (getattr(self.player, 'guild_accent_color', None) or b.color) if hasattr(self, 'player') else b.color
+        accent = getattr(self, 'accent_color', None) or (getattr(self.player, 'guild_accent_color', None) if hasattr(self, 'player') else None) or b.color
         self.add_item(ui.Container(*children, accent_colour=accent))
 
     async def _guard(self, interaction: discord.Interaction) -> bool:
@@ -767,7 +768,7 @@ class QueueFinishedLayout(ui.LayoutView):
             )
         )
         children.append(ui.TextDisplay(f"-# {b.footer}"))
-        accent = (getattr(self.player, 'guild_accent_color', None) or b.color) if hasattr(self, 'player') else b.color
+        accent = getattr(self, 'accent_color', None) or (getattr(self.player, 'guild_accent_color', None) if hasattr(self, 'player') else None) or b.color
         self.add_item(ui.Container(*children, accent_colour=accent))
 
     async def _ensure_voice(self, interaction: discord.Interaction) -> bool:
@@ -881,6 +882,7 @@ class StudioQueueLayout(ui.LayoutView):
         self.cog = cog
         self.player = player
         self.page = 0
+        self.accent_color = color or brand.color
         self.rebuild()
 
     @property
@@ -1000,7 +1002,7 @@ class StudioQueueLayout(ui.LayoutView):
             ),
             ui.TextDisplay(f"-# {foot}"),
         ]
-        accent = (getattr(self.player, 'guild_accent_color', None) or b.color) if hasattr(self, 'player') else b.color
+        accent = getattr(self, 'accent_color', None) or (getattr(self.player, 'guild_accent_color', None) if hasattr(self, 'player') else None) or b.color
         self.add_item(ui.Container(*children, accent_colour=accent))
 
     async def _on_prev(self, interaction: discord.Interaction, _btn):
@@ -1061,7 +1063,7 @@ class StudioLogsLayout(ui.LayoutView):
 
     USERS_PER_PAGE = 3
 
-    def __init__(self, brand, guild: discord.Guild, target_user: discord.Member | None = None):
+    def __init__(self, brand, guild: discord.Guild, target_user: discord.Member | None = None, color: discord.Color | None = None):
         super().__init__(timeout=240)
         self.brand = brand
         self.guild = guild
@@ -1192,7 +1194,7 @@ class StudioLogsLayout(ui.LayoutView):
             ),
             ui.TextDisplay(f"-# {foot}"),
         ]
-        accent = (getattr(self.player, 'guild_accent_color', None) or b.color) if hasattr(self, 'player') else b.color
+        accent = getattr(self, 'accent_color', None) or (getattr(self.player, 'guild_accent_color', None) if hasattr(self, 'player') else None) or b.color
         self.add_item(ui.Container(*children, accent_colour=accent))
 
     async def _on_tab_users(self, interaction: discord.Interaction, _btn):
@@ -1263,12 +1265,13 @@ class LikedSongLayout(ui.LayoutView):
 
     PER_PAGE = 6
 
-    def __init__(self, cog, ctx, user_id: int, tracks: list, page: int = 0):
+    def __init__(self, cog, ctx, user_id: int, tracks: list, page: int = 0, color: discord.Color | None = None):
         super().__init__(timeout=300)
         self.cog = cog
         self.ctx = ctx
         self.user_id = user_id
         self.tracks = list(tracks)
+        self.accent_color = color or cog.brand.color
         self.page = page
         self.rebuild()
 
@@ -1342,7 +1345,7 @@ class LikedSongLayout(ui.LayoutView):
             ),
             ui.TextDisplay(f"-# {b.footer}"),
         ]
-        accent = (getattr(self.player, 'guild_accent_color', None) or b.color) if hasattr(self, 'player') else b.color
+        accent = getattr(self, 'accent_color', None) or (getattr(self.player, 'guild_accent_color', None) if hasattr(self, 'player') else None) or b.color
         self.add_item(ui.Container(*children, accent_colour=accent))
 
     async def _on_prev(self, interaction: discord.Interaction, _btn):

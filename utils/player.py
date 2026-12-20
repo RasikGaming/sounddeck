@@ -603,7 +603,8 @@ class MusicPlayer:
     def get_progress_bar(self, length: int = 7) -> str:
         fill_char = self.brand.bar_fill if self.brand else "━"
         empty_char = self.brand.bar_empty if self.brand else "─"
-        custom_knob = self.brand.emoji("knob", "") if (self.brand and hasattr(self.brand, "emoji")) else ""
+        knob_key = "knob_mono" if getattr(self, "guild_accent_color", None) is not None else "knob"
+        custom_knob = (self.brand.emoji(knob_key, "") or self.brand.emoji("knob", "")) if (self.brand and hasattr(self.brand, "emoji")) else ""
         knob_char = custom_knob or (self.brand.bar_knob if self.brand else "🔘")
         if self.brand and hasattr(self.brand, "emoji"):
             state_icon = self.brand.emoji("pause", "⏸️") if self.is_paused else self.brand.emoji("play", "▶️")

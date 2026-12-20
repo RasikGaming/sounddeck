@@ -11,6 +11,7 @@ from discord import ui
 from discord.ext import commands
 
 from utils.player import get_player, MusicPlayer
+from utils.config import get_guild_color
 from utils.player_ui import StudioCardLayout, b_ico, ui_ico
 
 _LRCLIB_GET_URL = "https://lrclib.net/api/get"
@@ -117,6 +118,7 @@ class LyricsLayout(ui.LayoutView):
         player: MusicPlayer | None = None,
         track_url: str = "",
         source_name: str = "Lrclib",
+        color: discord.Color | None = None,
         timeout: int = 240,
     ):
         super().__init__(timeout=timeout)
@@ -127,6 +129,7 @@ class LyricsLayout(ui.LayoutView):
         self.player = player
         self.track_url = track_url
         self.source_name = source_name
+        self.accent_color = color or brand.color
         self.current_page = 0
         self.live_mode = False
         self._live_task: asyncio.Task | None = None
@@ -227,7 +230,7 @@ class LyricsLayout(ui.LayoutView):
                 ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
                 row,
                 ui.TextDisplay(f"-# {foot}"),
-                accent_colour=b.color,
+                accent_colour=self.accent_color,
             )
         )
 
@@ -348,8 +351,10 @@ class LyricsCog(commands.Cog):
             return
 
         pages = self._paginate(plain_text)
+        g_col = await get_guild_color(b, (interaction.guild.id if interaction.guild else None) if 'interaction' in locals() else (ctx.guild.id if ctx.guild else None))
         layout = LyricsLayout(
             b,
+            color=g_col,
             pages,
             display_label,
             synced_lines=synced_lines,
@@ -418,8 +423,10 @@ class LyricsCog(commands.Cog):
             return
 
         pages = self._paginate(plain_text)
+        g_col = await get_guild_color(b, (interaction.guild.id if interaction.guild else None) if 'interaction' in locals() else (ctx.guild.id if ctx.guild else None))
         layout = LyricsLayout(
             b,
+            color=g_col,
             pages,
             display_label,
             synced_lines=synced_lines,

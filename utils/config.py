@@ -63,7 +63,7 @@ def detect_cpu_label() -> str:
     except Exception:
         pass
     cores = os.cpu_count() or 1
-    return f"{platform.machine() or 'CPU'} ({cores} core{'s' if cores != 1 else ''})"
+    return f"{cores}-Core {platform.machine() or 'CPU'}"
 
 
 def detect_ram_mb() -> int:
@@ -79,7 +79,7 @@ def detect_ram_mb() -> int:
 
 
 _EMOJI_KEYS = (
-    "eq_live", "loading", "knob", "prev", "play", "pause", "skip",
+    "eq_live", "eq_mono", "loading", "knob", "knob_mono", "prev", "play", "pause", "skip",
     "like_off", "like_on", "stop", "loop", "shuffle", "autoplay",
     "queue", "logs", "vol", "mute", "dsp", "user", "lyrics",
     "cpu", "ram", "net", "clock", "trash", "fire", "pg_prev", "pg_next",
@@ -130,3 +130,18 @@ class BotBrandConfig:
             return int(clean, 16)
         except ValueError:
             return default
+
+
+async def get_guild_color(brand, guild_id: int | None) -> discord.Color:
+    """Return per-guild custom accent color if configured via /config, else bot brand color."""
+    if not guild_id:
+        return brand.color
+    try:
+        from utils.database import db
+        gs = await db.get_guild_settings(guild_id)
+        hex_c = (gs.get("accent_color") or "").strip().lstrip("#").removeprefix("0x")
+        if len(hex_c) == 6:
+            return discord.Color(int(hex_c, 16))
+    except Exception:
+        pass
+    return brand.color
