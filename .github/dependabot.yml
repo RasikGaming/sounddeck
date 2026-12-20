@@ -1,5 +1,17 @@
 version: 2
 updates:
-  - { package-ecosystem: "pip", directory: "/", schedule: { interval: "weekly" } }
-  - { package-ecosystem: "docker", directory: "/", schedule: { interval: "weekly" } }
-  - { package-ecosystem: "github-actions", directory: "/", schedule: { interval: "monthly" } }
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule: { interval: "weekly" }
+    groups:
+      python-deps:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "davey"
+        versions: [">=0.2.0"]
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule: { interval: "weekly" }
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule: { interval: "monthly" }
