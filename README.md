@@ -1,0 +1,47 @@
+# SoundDeck
+
+**Studio-grade, open-source Discord music engine** with a unified Components V2 hardware deck, dual **Native FFmpeg / Lavalink v4.3+ (DAVE E2EE)** backends, **zero-CDN local icon & animated banner generation**, universal multi-platform link resolution, and **zero paywalls or vote locks**.
+
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](pyproject.toml)
+[![Lavalink v4.3+](https://img.shields.io/badge/Lavalink-v4.3%2B%20DAVE-red.svg)](lavalink/application.yml)
+
+## Why SoundDeck?
+
+| Mode (`BOT_MODE`) | Default Backend | Designed For |
+| :--- | :--- | :--- |
+| **`single`** | `native` (`FFmpeg` + `davey`) | 1 bot locked to 1 server - zero Java, instant guild slash sync |
+| **`fleet`** | `native` (`FFmpeg` + `davey`) | Up to 10 branded bots sharing 1 process, DB & Top-100 NVMe Vault |
+| **`public`** | **`lavalink`** (**v4.3.0 + Wavelink 3.5+**) | Unlimited servers - AutoSharded, DAVE E2EE, SponsorBlock, 60s resume |
+
+## Core Features
+- **Universal Links:** Spotify (tracks, albums, playlists & shortlinks), **Amazon Music `/embed/`**, Apple Music, Deezer, JioSaavn, Gaana, Wynk, Tidal, SoundCloud & YouTube Playlists.
+- **Strict Official Scorer (`MATCHER_VERSION=3`):** Eliminates fake VEVO impersonators, `(UnOfficial)` edits, lyric re-uploaders, slowed/8D spinoffs, and compilations. Use `/refetch` anytime to force-replace a track.
+- **Zero-CDN Custom Themes:** Run `python scripts/generate_assets.py --color "#00E5FF" --theme mytheme` to generate animated 46-bar equalizer GIFs + 28 monochrome icons locally. SoundDeck auto-uploads emojis directly to Discord on startup (no domain, no CDN, no manual drag-and-drop).
+- **Components V2 Studio Deck:** Live animated EQ, glowing theme scrub knob, 7-preset real-time DSP rack, per-user Like Vault counter + private receipt, interactive paginated Queue with Jump-To dropdown, and 1-click **Live Time-Synced Karaoke Lyrics**.
+- **Extras:** `/config` per-guild settings, `/sleep` volume fade-out timer, `/wrapped` top artists & hours, `/export` queue/likes JSON, `/join`, `/logs`, `/help`, plus optional PostgreSQL via `DATABASE_URL`.
+
+## Quickstart
+
+### Option 1 - Interactive Wizard (Native Mode)
+~~~bash
+pip install -r requirements.txt
+python setup.py
+python main.py
+~~~
+
+### Option 2 - Docker Compose (Native or Lavalink v4.3.0)
+~~~bash
+cp .env.example .env
+docker compose up -d --build
+docker compose --profile lavalink up -d --build
+~~~
+
+### Option 3 - Pelican / Pterodactyl Panel
+Import `pelican-egg-sounddeck.json` and upload the repo into `/home/container`.
+
+## Security & Legal
+Never commit `.env`, `cookies.txt`, `likes.db`, or `audio_vault/`. See [PRIVACY.md](PRIVACY.md), [TERMS.md](TERMS.md), and [TRADEMARK.md](TRADEMARK.md).
+
+## License
+Licensed under **[AGPL-3.0-only](LICENSE)** - 100% OSI-approved open source while preventing closed-source paid forks.

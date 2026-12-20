@@ -1,0 +1,23 @@
+{
+  "meta": { "version": "PTDL_v2", "update_url": null },
+  "name": "SoundDeck Music Engine",
+  "author": "sounddeck@opensource",
+  "description": "Open-source Discord music bot (single/fleet/public) with Components V2 UI, DSP filters, and zero-CDN icons.",
+  "features": null,
+  "docker_images": { "Python 3.12": "ghcr.io/parkervcp/yolks:python_3.12" },
+  "file_denylist": [],
+  "startup": "if [[ -d .git ]] && [[ \"${AUTO_UPDATE}\" == \"1\" ]]; then git pull; fi; if [[ -f /home/container/requirements.txt ]]; then pip install -U --prefix .local -r requirements.txt; fi; /usr/local/bin/python /home/container/main.py",
+  "config": { "files": "{}", "startup": "{\"done\": \"Server marked as running\"}", "logs": "{}", "stop": "^C" },
+  "scripts": {
+    "installation": {
+      "script": "#!/bin/bash\napt-get update && apt-get install -y git curl unzip ffmpeg\nmkdir -p /mnt/server\necho 'Clone or upload SoundDeck into /home/container'",
+      "container": "python:3.12-slim",
+      "entrypoint": "bash"
+    }
+  },
+  "variables": [
+    { "name": "Bot Mode", "description": "single, fleet, or public", "env_variable": "BOT_MODE", "default_value": "single", "user_viewable": true, "user_editable": true, "rules": "required|string|in:single,fleet,public" },
+    { "name": "Audio Backend", "description": "native or lavalink", "env_variable": "AUDIO_BACKEND", "default_value": "native", "user_viewable": true, "user_editable": true, "rules": "required|string|in:native,lavalink" },
+    { "name": "Auto Update", "description": "Git pull on restart (0 or 1)", "env_variable": "AUTO_UPDATE", "default_value": "0", "user_viewable": true, "user_editable": true, "rules": "required|boolean" }
+  ]
+}

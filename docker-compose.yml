@@ -1,0 +1,35 @@
+services:
+  sounddeck:
+    build: .
+    container_name: sounddeck
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./assets:/app/assets
+      - ./logs:/app/logs
+      - ./audio_vault:/app/audio_vault
+      - ./cookies.txt:/app/cookies.txt:ro
+    logging:
+      driver: "json-file"
+      options: { max-size: "25m", max-file: "3" }
+
+  lavalink:
+    image: ghcr.io/lavalink-devs/lavalink:4.3.0
+    container_name: sounddeck-lavalink
+    profiles: ["lavalink"]
+    restart: unless-stopped
+    environment:
+      - _JAVA_OPTIONS=-Xmx1G -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200
+      - SERVER_PORT=2333
+      - LAVALINK_PASSWORD=${LAVALINK_PASSWORD:-change_me_strong_password}
+      - SPOTIFY_CLIENT_ID=${SPOTIFY_CLIENT_ID:-}
+      - SPOTIFY_CLIENT_SECRET=${SPOTIFY_CLIENT_SECRET:-}
+    volumes:
+      - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
+      - lavalink-plugins:/opt/Lavalink/plugins
+    logging:
+      driver: "json-file"
+      options: { max-size: "25m", max-file: "3" }
+
+volumes:
+  lavalink-plugins:

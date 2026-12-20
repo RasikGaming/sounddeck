@@ -1,0 +1,10 @@
+{
+  "alert_title": "STUDIO ALERT",
+  "join_vc_first": "Join a voice channel first!",
+  "nothing_playing": "Nothing is currently playing.",
+  "queue_empty": "The upcoming queue is empty.",
+  "no_matches": "No matching audio streams found.",
+  "no_permission_vc": "I don't have permission to join that voice channel.",
+  "dj_only": "Only a DJ or someone in the same voice channel can do that.",
+  "rate_limited": "Slow down - wait a moment before trying again."
+}
