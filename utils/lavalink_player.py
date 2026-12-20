@@ -10,7 +10,6 @@ Implements the same interface as native MusicPlayer with:
 
 import os
 import time
-import random
 import asyncio
 import discord
 
@@ -19,9 +18,8 @@ try:
 except ImportError:
     wavelink = None
 
-from utils.database import db
-from utils.audio_source import AudioSourceManager, Track, get_dsp_info, _LYRIC_REUPLOAD_CHANNELS
-from utils.player import MusicPlayer, MAX_HISTORY, IDLE_TIMEOUT_SECONDS, _COMPILATION_RE
+from utils.audio_source import Track, get_dsp_info
+from utils.player import MusicPlayer
 
 
 class LavalinkPlayer(MusicPlayer):

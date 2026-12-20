@@ -4,7 +4,6 @@ from discord import app_commands
 from discord.ext import commands
 from utils.database import db
 from utils.audio_source import DSP_PRESETS
-from utils.lavalink_player import get_backend_player as get_player
 from utils.player_ui import StudioCardLayout, b_ico
 
 
