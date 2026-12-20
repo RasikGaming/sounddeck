@@ -325,7 +325,8 @@ class LyricsCog(commands.Cog):
         track = player.current
         clean_title, clean_artist, variants = _sanitize_lyrics_query(track.title, track.artist)
         display_label = f"{clean_title} — {clean_artist}" if clean_artist else clean_title
-        load_ico = get_guild_themed_icon(self.bot, (interaction.guild.id if interaction.guild else None) if "interaction" in locals() else (ctx.guild.id if ctx.guild else None), "loading") or "🔍"
+        gid = interaction.guild.id if interaction.guild else None
+        load_ico = get_guild_themed_icon(self.bot, gid, "loading") or "🔍"
 
         await interaction.response.send_message(
             view=StudioCardLayout(
@@ -359,7 +360,7 @@ class LyricsCog(commands.Cog):
             player=player,
             track_url=track.webpage_url,
             source_name=source_name,
-            color=await get_guild_color(b, interaction.guild.id if interaction.guild else None),
+            color=await get_guild_color(b, gid),
         )
         await interaction.edit_original_response(view=layout)
 
@@ -395,7 +396,8 @@ class LyricsCog(commands.Cog):
             else:
                 clean_title, clean_artist, variants = _sanitize_lyrics_query(raw_q, "")
 
-        load_ico = get_guild_themed_icon(self.bot, (interaction.guild.id if interaction.guild else None) if "interaction" in locals() else (ctx.guild.id if ctx.guild else None), "loading") or "🔍"
+        gid = ctx.guild.id if ctx.guild else None
+        load_ico = get_guild_themed_icon(self.bot, gid, "loading") or "🔍"
         searching_layout = StudioCardLayout(
             b,
             f"{load_ico}  {b.symbol} RESOLVING STUDIO LYRICS",
@@ -430,7 +432,7 @@ class LyricsCog(commands.Cog):
             player=active_player,
             track_url=active_track_url,
             source_name=source_name,
-            color=await get_guild_color(b, ctx.guild.id if ctx.guild else None),
+            color=await get_guild_color(b, gid),
         )
         await searching_msg.edit(view=layout)
 

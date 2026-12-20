@@ -18,6 +18,7 @@ import time
 import discord
 from discord import ui
 
+from utils.config import get_guild_color, get_guild_themed_icon
 from utils.database import db
 from utils.permissions import check_control_access
 from utils.audio_source import Track, DSP_PRESETS, get_dsp_info, is_suspicious_artist_or_title
@@ -229,7 +230,7 @@ class TrackAddedLayout(ui.LayoutView):
 class LikeReceiptLayout(ui.LayoutView):
     """Private per-user confirmation card sent ephemerally when clicking the heart."""
 
-    def __init__(self, cog, ctx, user_id: int, track: Track, now_liked: bool, total_likes: int):
+    def __init__(self, cog, ctx, user_id: int, track: Track, now_liked: bool, total_likes: int, color: discord.Color | None = None):
         super().__init__(timeout=180)
         self.cog = cog
         self.ctx = ctx
@@ -630,7 +631,8 @@ class StudioPlayerLayout(ui.LayoutView):
         self.like_count = await db.get_url_like_count(track.webpage_url)
         await self._instant_edit(interaction)
         receipt = LikeReceiptLayout(
-            self.cog, self.ctx, interaction.user.id, track, now_liked, total_user_likes
+            self.cog, self.ctx, interaction.user.id, track, now_liked, total_user_likes,
+            color=getattr(self.player, 'guild_accent_color', None) or self.brand.color
         )
         try:
             await interaction.followup.send(view=receipt, ephemeral=True)
