@@ -184,6 +184,7 @@ class MusicCog(commands.Cog):
             return await self._send_v2(ctx, self._error_card(f'Use <#{req_ch}> for music commands in this server.'))
         player = get_player(self.bot, ctx.guild.id)
         await player.apply_guild_settings()
+        g_col = getattr(player, "guild_accent_color", None) or await self._guild_color(ctx)
         connect_task = asyncio.create_task(player.connect(ctx.author.voice.channel))
         resolve_task = asyncio.create_task(player.source_manager.resolve(query, ctx.author))
 
@@ -192,6 +193,7 @@ class MusicCog(commands.Cog):
         search_card = self._card(
             f"{load_ico}  {b.symbol} STUDIO ENGINE • RESOLVING STREAM",
             f"Resolving 48kHz studio audio for `{query[:80]}`...",
+            color=g_col,
         )
         searching_msg = None
         try:
@@ -242,6 +244,7 @@ class MusicCog(commands.Cog):
             pl_card = self._card(
                 f"{b_ico(b, 'queue', '📋')}  {b.symbol} STUDIO PLAYLIST LOADED",
                 desc,
+                color=g_col,
             )
             await self._update_controller(ctx, player)
             if searching_msg:
@@ -262,7 +265,7 @@ class MusicCog(commands.Cog):
             await self._update_controller(ctx, player)
 
             if was_playing:
-                added_layout = TrackAddedLayout(self, player, tracks[0], pos, ctx.author)
+                added_layout = TrackAddedLayout(self, player, tracks[0], pos, ctx.author, color=g_col)
                 if searching_msg:
                     try:
                         await searching_msg.edit(view=added_layout)
@@ -273,6 +276,7 @@ class MusicCog(commands.Cog):
                     f"{b_ico(b, 'play', '▶️')}  {b.symbol} STUDIO STREAM INITIALIZED",
                     f"**[{tracks[0].title}]({tracks[0].webpage_url})**\nby **{tracks[0].artist}** • `{tracks[0].format_duration()}`",
                     thumbnail=tracks[0].thumbnail or "",
+                    color=g_col,
                 )
                 if searching_msg:
                     try:

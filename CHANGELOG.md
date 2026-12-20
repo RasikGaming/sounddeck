@@ -1,4 +1,9 @@
 # Changelog
+## v1.1.6 - 2026-12-20
+- Blocked ClsQ & fan re-upload channels; prioritized official artist/OST uploads (MATCHER_VERSION=5).
+- Fixed server accent color on all play cards (resolving stream, track added, playlist loaded).
+- Shortened mobile Lyrics button to 'Lyric' to prevent truncation.
+
 ## v1.1.5 - 2026-12-20
 - Fixed cogs/lyrics.py & cogs/telemetry.py argument order; excluded assets/guilds from Git.
 - Full per-guild custom hex theming (/config accent_color generates & uploads matching eq, knob, loading icons, banner & command cards).

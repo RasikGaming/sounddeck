@@ -46,7 +46,7 @@ from utils.universal_links import (
 )
 
 # Bump this integer whenever search/scoring rules change to auto-invalidate stale mappings!
-MATCHER_VERSION = 4
+MATCHER_VERSION = 5
 
 # ── Global IPv4 RAM DNS Cache (Bounded at 512 entries) ────────────────
 _ORIG_GETADDRINFO = socket.getaddrinfo
@@ -214,7 +214,7 @@ _COMPILATION_RE = re.compile(
 )
 
 _LYRIC_REUPLOAD_CHANNELS = (
-    "vibe music", "7clouds", "unique vibes", "latinhype", "cloudx music",
+    "vibe music", "7clouds", "clsq", "clsq music", "clsq lyrics", "unique vibes", "latinhype", "cloudx music",
     "shadow music", "cakes & eclairs", "dopelyrics", "syrebralvibes",
     "taj tracks", "chilltracks", "royal vibes", "lyrics", "lyric",
     "wave music", "aura melodies", "ethereal music", "vibes", "sr music",
@@ -729,13 +729,14 @@ class AudioSourceManager:
         exact_ch_match = any(uploader_l.strip() == a for a in artist_parts if len(a) >= 2)
 
         if exact_ch_match:
-            score += 240.0
+            score += 300.0
         elif artist_in_uploader:
-            score += 180.0
+            score += 220.0
         elif artist_in_title:
-            score += 60.0
+            # Title has artist name, but uploader is third-party -> heavy penalty if channel has no relation
+            score -= 400.0
         elif artist_parts:
-            score -= 1200.0
+            score -= 1500.0
 
         is_lyric_ch = any(k in uploader_l for k in _LYRIC_REUPLOAD_CHANNELS)
         if is_lyric_ch and not artist_in_uploader:

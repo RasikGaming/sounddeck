@@ -118,13 +118,14 @@ class StudioCardLayout(ui.LayoutView):
 class TrackAddedLayout(ui.LayoutView):
     """Components V2 ephemeral 'Added to Queue' card with Play Now & Remove inside."""
 
-    def __init__(self, cog, player: MusicPlayer, track: Track, pos: int, requester):
+    def __init__(self, cog, player: MusicPlayer, track: Track, pos: int, requester, color: discord.Color | None = None):
         super().__init__(timeout=120)
         self.cog = cog
         self.player = player
         self.track = track
         self.pos = pos
         self.requester = requester
+        self.accent_color = color or getattr(player, "guild_accent_color", None) or cog.brand.color
         self._build_initial()
 
     @property
@@ -498,7 +499,7 @@ class StudioPlayerLayout(ui.LayoutView):
                 _CBButton(
                     self._on_lyrics,
                     emoji=ui_ico(b, "lyrics", "🎤"),
-                    label="Lyrics",
+                    label="Lyric",
                     style=discord.ButtonStyle.secondary,
                     custom_id="cv2_lyrics",
                 ),
