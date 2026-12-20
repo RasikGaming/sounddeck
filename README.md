@@ -2,6 +2,7 @@
 
 **Studio-grade, open-source Discord music engine** with a unified Components V2 hardware deck, dual **Native FFmpeg / Lavalink v4.3+ (DAVE E2EE)** backends, **zero-CDN local icon & animated banner generation**, universal multi-platform link resolution, and **zero paywalls or vote locks**.
 
+[![SoundDeck CI](https://github.com/RasikGaming/sounddeck/actions/workflows/ci.yml/badge.svg)](https://github.com/RasikGaming/sounddeck/actions/workflows/ci.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](pyproject.toml)
 [![Lavalink v4.3+](https://img.shields.io/badge/Lavalink-v4.3%2B%20DAVE-red.svg)](lavalink/application.yml)

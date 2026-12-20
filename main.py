@@ -370,9 +370,15 @@ class SoundDeckBot(_BASE_BOT_CLS):
                 pass
 
     async def on_wavelink_track_end(self, payload):
+        reason = str(getattr(payload, "reason", "") or "").lower()
+        if reason == "replaced":
+            return
         if payload.player and payload.player.guild:
             p = self._players.get(payload.player.guild.id)
             if p:
+                if getattr(p, "_suppress_after", False):
+                    p._suppress_after = False
+                    return
                 await p._on_track_end()
 
     async def on_command(self, ctx: commands.Context):

@@ -95,6 +95,18 @@ class MusicPlayer:
             return guild.voice_client
         return None
 
+    @staticmethod
+    def _vc_is_playing(vc) -> bool:
+        return bool(vc is not None and vc.is_playing())
+
+    @staticmethod
+    def _vc_is_paused(vc) -> bool:
+        return bool(vc is not None and vc.is_paused())
+
+    async def _vc_stop(self, vc):
+        if vc is not None:
+            vc.stop()
+
     def is_playing(self) -> bool:
         vc = self._get_voice_client()
         return vc is not None and vc.is_playing() and not vc.is_paused()

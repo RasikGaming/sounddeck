@@ -567,8 +567,8 @@ class StudioPlayerLayout(ui.LayoutView):
             p.current = None
             p._skipping = True
             vc = p._get_voice_client()
-            if vc and (vc.is_playing() or p.is_paused):
-                vc.stop()
+            if vc and (p._vc_is_playing(vc) or p.is_paused):
+                await p._vc_stop(vc)
             else:
                 await p.play_next()
                 await self._instant_edit(interaction)

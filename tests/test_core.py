@@ -102,3 +102,34 @@ def test_guild_settings_sqlite_roundtrip(tmp_path):
         assert saved == loaded and loaded["accent_color"] == "#FF344E" and loaded["always_on_247"] is True and loaded["sponsorblock"] is False
 
     asyncio.run(_run())
+
+
+def test_wavelink_vs_native_telemetry_helpers():
+    import types
+    from cogs.telemetry import TelemetryCog
+
+    wl_vc = types.SimpleNamespace(playing=True, paused=False, ping=28)
+    nat_vc = types.SimpleNamespace(is_playing=lambda: True, is_paused=lambda: False, latency=0.032)
+    assert TelemetryCog._vc_active(wl_vc) is True and TelemetryCog._vc_ping_ms(wl_vc) == 28.0
+    assert TelemetryCog._vc_active(nat_vc) is True and abs(TelemetryCog._vc_ping_ms(nat_vc) - 32.0) < 0.01
+
+
+def test_lavalink_player_polymorphic_methods():
+    import asyncio, types
+    from utils.lavalink_player import LavalinkPlayer
+
+    skipped = []
+    class FakeWL:
+        playing = True
+        paused = False
+        ping = 19
+        async def skip(self, force=True):
+            skipped.append(force)
+
+    wl = FakeWL()
+    assert LavalinkPlayer._vc_is_playing(wl) is True
+    assert LavalinkPlayer._vc_is_paused(wl) is False
+    bot = types.SimpleNamespace(brand=None, get_guild=lambda _i: None, _players={})
+    lp = LavalinkPlayer(bot, 1)
+    asyncio.run(lp._vc_stop(wl))
+    assert skipped == [True]

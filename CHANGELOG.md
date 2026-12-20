@@ -1,4 +1,7 @@
 # Changelog
+## v1.1.1 - 2026-12-20
+- Fixed Wavelink v3.5+ / VoiceClient polymorphic parity across play_now, skip, prev, /ping, /stats, and replaced track-end events.
+
 ## v1.1.0 - 2026-12-20
 - Wired /config live into player & UI (accent_color, default_volume, default_dsp, always_on_247, sponsorblock, dj_role, request_channel).
 - Added centralized DJ role / same-VC / requester guards (utils/permissions.py).

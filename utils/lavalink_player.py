@@ -38,6 +38,28 @@ class LavalinkPlayer(MusicPlayer):
             return guild.voice_client
         return None
 
+    @staticmethod
+    def _vc_is_playing(vc) -> bool:
+        return bool(vc is not None and getattr(vc, "playing", False))
+
+    @staticmethod
+    def _vc_is_paused(vc) -> bool:
+        return bool(vc is not None and getattr(vc, "paused", False))
+
+    async def _vc_stop(self, vc):
+        if vc is not None:
+            await vc.skip(force=True)
+
+    async def play_now(self, track: Track):
+        self._skipping = True
+        self.queue.insert(0, track)
+        self._last_activity = time.time()
+        vc = self._get_voice_client()
+        if vc and (self._vc_is_playing(vc) or self.is_paused):
+            await self._vc_stop(vc)
+        else:
+            await self.play_next()
+
     def is_playing(self) -> bool:
         vc = self._get_voice_client()
         return vc is not None and vc.playing and not vc.paused
@@ -157,7 +179,17 @@ class LavalinkPlayer(MusicPlayer):
             if not query:
                 query = f"ytsearch:{search_str}"
 
-        results = await wavelink.Playable.search(query)
+        try:
+            results = await wavelink.Playable.search(query)
+        except Exception:
+            results = None
+            if not query.startswith("ytsearch:"):
+                lead = self.source_manager._clean_artist_label(track.artist)
+                clean_t = self.source_manager._clean_song_title(track.title)
+                try:
+                    results = await wavelink.Playable.search(f"ytsearch:{lead} {clean_t}".strip())
+                except Exception:
+                    results = None
         if not results:
             return None
         if isinstance(results, wavelink.Playlist):
@@ -183,6 +215,7 @@ class LavalinkPlayer(MusicPlayer):
                 track.duration = playable.length / 1000.0
             await self._apply_lavalink_filters(vc, self.dsp_mode)
             start_ms = int(max(0.0, self.elapsed_offset) * 1000)
+            self._suppress_after = False
             await vc.play(playable, start=start_ms, volume=int(round(self._volume * 100)))
             if log_play and self.elapsed_offset == 0.0:
                 self._schedule_track_log(track)
@@ -269,6 +302,7 @@ class LavalinkPlayer(MusicPlayer):
     async def disconnect(self):
         if self._sleep_task and not self._sleep_task.done():
             self._sleep_task.cancel()
+        self._suppress_after = True
         await super().disconnect()
         # Evict idle player objects in public mode to prevent multi-guild RAM creep
         if os.environ.get("BOT_MODE", "single").strip().lower() == "public":

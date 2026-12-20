@@ -28,6 +28,24 @@ class TelemetryCog(commands.Cog):
         if psutil:
             psutil.cpu_percent(interval=None)
 
+    @staticmethod
+    def _vc_active(vc) -> bool:
+        if vc is None:
+            return False
+        if hasattr(vc, "playing"):
+            return bool(vc.playing or getattr(vc, "paused", False))
+        return bool(vc.is_playing() or vc.is_paused())
+
+    @staticmethod
+    def _vc_ping_ms(vc) -> float | None:
+        if vc is None:
+            return None
+        if hasattr(vc, "ping") and getattr(vc, "ping", -1) is not None:
+            ping = float(vc.ping)
+            return ping if ping >= 0 else None
+        lat = getattr(vc, "latency", None)
+        return (float(lat) * 1000.0) if lat is not None else None
+
     @property
     def brand(self):
         return self.bot.brand
@@ -57,11 +75,8 @@ class TelemetryCog(commands.Cog):
         rest_rtt = (time.perf_counter() - rest_start) * 1000
 
         vc = ctx.guild.voice_client if ctx.guild else None
-        voice_val = (
-            f"`{vc.latency * 1000:.1f} ms`"
-            if (vc and hasattr(vc, "latency") and vc.latency is not None)
-            else "`Idle`"
-        )
+        ms_val = self._vc_ping_ms(vc)
+        voice_val = f"`{ms_val:.1f} ms`" if ms_val is not None else "`Idle`"
 
         final_card = StudioCardLayout(
             b,
@@ -107,11 +122,8 @@ class TelemetryCog(commands.Cog):
 
         ws_latency = self.bot.latency * 1000
         local_vc = ctx.guild.voice_client if ctx.guild else None
-        voice_str = (
-            f"{local_vc.latency * 1000:.1f}ms"
-            if (local_vc and hasattr(local_vc, "latency") and local_vc.latency is not None)
-            else "Idle"
-        )
+        ms_val = self._vc_ping_ms(local_vc)
+        voice_str = f"{ms_val:.1f}ms" if ms_val is not None else "Idle"
 
         fleet = getattr(self.bot, "fleet", [self.bot])
         fleet_lines = []
@@ -123,7 +135,7 @@ class TelemetryCog(commands.Cog):
             playing_count = 0
             for g in bot_inst.guilds:
                 vc = g.voice_client
-                if vc and (vc.is_playing() or vc.is_paused()):
+                if self._vc_active(vc):
                     playing_count += 1
                     active_streams += 1
             if playing_count > 0:

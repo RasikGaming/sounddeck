@@ -382,7 +382,7 @@ class MusicCog(commands.Cog):
             else ("`Smart Autoplay Track`" if player.autoplay else "`End of Queue`")
         )
         vc = player._get_voice_client()
-        was_vc_active = bool(vc and (vc.is_playing() or vc.is_paused()))
+        was_vc_active = bool(vc and (player._vc_is_playing(vc) or player._vc_is_paused(vc)))
         await player.skip()
         await self._send_v2(
             ctx,
