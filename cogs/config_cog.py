@@ -82,6 +82,7 @@ class ConfigCog(commands.Cog):
                 updates["prefix"] = prefix.strip()
 
             gs = await db.update_guild_settings(ctx.guild.id, **updates)
+            player = getattr(self.bot, "_players", {}).get(ctx.guild.id)
             if updates.get("accent_color"):
                 hex_u = updates["accent_color"].lstrip("#").upper()
                 if hasattr(self.bot, "ensure_guild_theme_emojis"):
@@ -92,8 +93,6 @@ class ConfigCog(commands.Cog):
                             player.guild_accent_hex = hex_u
                     except Exception as e:
                         print(f"[config] Emoji theme error: {e}", flush=True)
-
-            player = getattr(self.bot, "_players", {}).get(ctx.guild.id)
             if player:
                 await player.apply_guild_settings(force=("default_volume" in updates or "default_dsp" in updates))
                 if "accent_color" in updates and player.controller_message:
