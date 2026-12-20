@@ -3,7 +3,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg curl unzip ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN ARCH=$(dpkg --print-architecture) && \
     if [ "$ARCH" = "arm64" ]; then DA="aarch64"; else DA="x86_64"; fi && \
-    curl -fsSL "https://github.com/denoland/deno/releases/latest/download/deno-${DA}-unknown-linux-gnu.zip" -o /tmp/d.zip && \
+    curl -4fsSL --connect-timeout 15 --max-time 60 --retry 2 "https://github.com/denoland/deno/releases/latest/download/deno-${DA}-unknown-linux-gnu.zip" -o /tmp/d.zip && \
     unzip -q /tmp/d.zip -d /usr/local/bin && chmod +x /usr/local/bin/deno && rm -f /tmp/d.zip
 WORKDIR /app
 COPY requirements.txt .

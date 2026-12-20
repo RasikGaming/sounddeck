@@ -764,14 +764,14 @@ class MusicPlayer:
         finally:
             self._starting_playback = False
 
-    async def _on_track_end(self):
+    async def _on_track_end(self, load_failed: bool = False):
         try:
-            await self._handle_track_end_inner()
+            await self._handle_track_end_inner(load_failed=load_failed)
         except Exception as exc:
             print(f"[player] CRITICAL _on_track_end error: {exc}", flush=True)
             traceback.print_exc()
 
-    async def _handle_track_end_inner(self):
+    async def _handle_track_end_inner(self, load_failed: bool = False):
         if self._restarting:
             self._restarting = False
             if self.current:
@@ -781,7 +781,8 @@ class MusicPlayer:
 
         played_for = (time.time() - self.start_time) if self.start_time else 0.0
         if (
-            self.current is not None
+            not load_failed
+            and self.current is not None
             and not getattr(self, "_skipping", False)
             and not self.is_paused
             and played_for < 5.0

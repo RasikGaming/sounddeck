@@ -12,25 +12,8 @@ lavalink:
       snapshot: false
   server:
     password: "${LAVALINK_PASSWORD:change_me_strong_password}"
-    sources:
-      youtube: false
-      bandcamp: true
-      soundcloud: true
-      twitch: true
-      vimeo: true
-      http: true
-      local: false
-    filters:
-      volume: true
-      equalizer: true
-      karaoke: true
-      timescale: true
-      tremolo: true
-      vibrato: true
-      distortion: true
-      rotation: true
-      channelMix: true
-      lowPass: true
+    sources: { youtube: false, bandcamp: true, soundcloud: true, twitch: true, vimeo: true, http: true, local: false }
+    filters: { volume: true, equalizer: true, karaoke: true, timescale: true, tremolo: true, vibrato: true, distortion: true, rotation: true, channelMix: true, lowPass: true }
     bufferDurationMs: 400
     frameBufferDurationMs: 5000
     opusEncodingQuality: 10
@@ -46,8 +29,19 @@ plugins:
     allowDirectVideoIds: true
     allowDirectPlaylistIds: true
     clients:
-      - MUSIC
+      - TV
+      - TVHTML5_SIMPLY
       - ANDROID_VR
+      - ANDROID_MUSIC
+      - IOS
+      - MWEB
       - WEB
       - WEBEMBEDDED
-      - TVHTML5EMBEDDED
+      - MUSIC
+    oauth:
+      enabled: ${YT_OAUTH_ENABLED:false}
+      refreshToken: "${YT_OAUTH_REFRESH_TOKEN:}"
+      skipInitialization: ${YT_OAUTH_SKIP_INIT:true}
+    pot:
+      token: "${YT_POT_TOKEN:}"
+      visitorData: "${YT_POT_VISITOR_DATA:}"

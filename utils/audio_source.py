@@ -932,12 +932,28 @@ class AudioSourceManager:
             else:
                 target = f"ytsearch1:{search_str}"
 
+        if os.environ.get("AUDIO_BACKEND", "native").strip().lower() == "lavalink":
+            flat_res = await self._extract_info(target, flat=True, download=False)
+            if flat_res:
+                entries = flat_res.get("entries")
+                entry = next((e for e in entries if e), None) if entries is not None else flat_res
+                if entry:
+                    res = self._entry_to_dict(entry)
+                    _vault_store(cache_key, res, vid_id=res.get("vid_id", ""))
+                    return res
+
         res = await self._download_target(target, cache_key, force_redownload=bypass_cache)
         if res:
             return res
 
         if not search_str.startswith("http"):
-            return await self._download_target(f"scsearch1:{search_str}", cache_key)
+            sc_flat = await self._extract_info(f"scsearch4:{search_str}", flat=True, download=False)
+            sc_entries = [e for e in (sc_flat.get("entries") or []) if e] if sc_flat else []
+            sc_clean = [e for e in sc_entries if not self._has_unwanted_spinoff(e.get("title", ""), user_query)]
+            pick = sc_clean[0] if sc_clean else (sc_entries[0] if sc_entries else None)
+            if pick:
+                sc_url = pick.get("webpage_url") or pick.get("url") or f"scsearch1:{search_str}"
+                return await self._download_target(sc_url, cache_key)
         return None
 
     async def find_best_match(

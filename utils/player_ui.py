@@ -731,7 +731,7 @@ class QueueFinishedLayout(ui.LayoutView):
                 _CBButton(
                     self._on_autoplay,
                     emoji=ui_ico(b, "autoplay", "🔄"),
-                    label="Autoplay",
+                    label="Auto",
                     style=discord.ButtonStyle.success,
                     disabled=self._disabled,
                     custom_id="cv2_qf_ap",

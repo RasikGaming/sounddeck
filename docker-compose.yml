@@ -24,6 +24,11 @@ services:
       - LAVALINK_PASSWORD=${LAVALINK_PASSWORD:-change_me_strong_password}
       - SPOTIFY_CLIENT_ID=${SPOTIFY_CLIENT_ID:-}
       - SPOTIFY_CLIENT_SECRET=${SPOTIFY_CLIENT_SECRET:-}
+      - YT_OAUTH_ENABLED=${YT_OAUTH_ENABLED:-false}
+      - YT_OAUTH_REFRESH_TOKEN=${YT_OAUTH_REFRESH_TOKEN:-}
+      - YT_OAUTH_SKIP_INIT=${YT_OAUTH_SKIP_INIT:-true}
+      - YT_POT_TOKEN=${YT_POT_TOKEN:-}
+      - YT_POT_VISITOR_DATA=${YT_POT_VISITOR_DATA:-}
     volumes:
       - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
       - lavalink-plugins:/opt/Lavalink/plugins
