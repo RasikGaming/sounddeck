@@ -6,7 +6,7 @@ import discord
 from discord import ui
 from discord.ext import commands
 from utils.audio_source import get_cache_stats
-from utils.config import AUDIO_BACKEND, BOT_MODE, BOT_OWNER_IDS, detect_cpu_label, detect_ram_mb, get_guild_color
+from utils.config import AUDIO_BACKEND, BOT_MODE, BOT_OWNER_IDS, detect_cpu_label, detect_ram_mb, get_guild_color, get_guild_themed_icon
 from utils.lavalink_player import get_backend_player as get_player
 from utils.player_ui import StudioCardLayout, b_ico
 
@@ -78,7 +78,7 @@ class TelemetryCog(commands.Cog):
         mem_mb = (psutil.Process(os.getpid()).memory_info().rss / (1024 * 1024)) if psutil else 0.0
         cstats = get_cache_stats()
         local_player = get_player(self.bot, ctx.guild.id) if ctx.guild else None
-        eq_ico = (getattr(local_player, "guild_emojis", {}).get("eq_live") if local_player else "") or b_ico(b, "eq_live", "*")
+        eq_ico = (getattr(local_player, "guild_emojis", {}).get("eq_live") if local_player else "") or get_guild_themed_icon(self.bot, ctx.guild.id if ctx.guild else None, "eq_live") or "*"
         active_dsp = local_player.get_dsp_label() if local_player else "Studio Master"
         ws_ms = self.bot.latency * 1000
         ms_val = self._vc_ping_ms(ctx.guild.voice_client if ctx.guild else None)

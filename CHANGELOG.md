@@ -1,4 +1,8 @@
 # Changelog
+## v1.1.7 - 2026-12-20
+- Eliminated all cyan emoji leaks on custom-themed servers via get_guild_themed_icon.
+- Made mobile Lyrics button icon-only [🎤] to permanently eliminate [≡ Queue] truncation.
+
 ## v1.1.6 - 2026-12-20
 - Blocked ClsQ & fan re-upload channels; prioritized official artist/OST uploads (MATCHER_VERSION=5).
 - Fixed server accent color on all play cards (resolving stream, track added, playlist loaded).

@@ -11,7 +11,7 @@ from discord import ui
 from discord.ext import commands
 
 from utils.player import get_player, MusicPlayer
-from utils.config import get_guild_color
+from utils.config import get_guild_color, get_guild_themed_icon
 from utils.player_ui import StudioCardLayout, b_ico, ui_ico
 
 _LRCLIB_GET_URL = "https://lrclib.net/api/get"
@@ -325,7 +325,7 @@ class LyricsCog(commands.Cog):
         track = player.current
         clean_title, clean_artist, variants = _sanitize_lyrics_query(track.title, track.artist)
         display_label = f"{clean_title} — {clean_artist}" if clean_artist else clean_title
-        load_ico = b_ico(b, "loading", "🔍")
+        load_ico = get_guild_themed_icon(self.bot, (interaction.guild.id if interaction.guild else None) if "interaction" in locals() else (ctx.guild.id if ctx.guild else None), "loading") or "🔍"
 
         await interaction.response.send_message(
             view=StudioCardLayout(
@@ -395,7 +395,7 @@ class LyricsCog(commands.Cog):
             else:
                 clean_title, clean_artist, variants = _sanitize_lyrics_query(raw_q, "")
 
-        load_ico = b_ico(b, "loading", "🔍")
+        load_ico = get_guild_themed_icon(self.bot, (interaction.guild.id if interaction.guild else None) if "interaction" in locals() else (ctx.guild.id if ctx.guild else None), "loading") or "🔍"
         searching_layout = StudioCardLayout(
             b,
             f"{load_ico}  {b.symbol} RESOLVING STUDIO LYRICS",

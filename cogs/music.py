@@ -13,7 +13,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from utils.config import get_guild_color
+from utils.config import get_guild_color, get_guild_themed_icon
 from utils.database import db
 from utils.permissions import check_control_access, parse_import_payload
 from utils.player import MusicPlayer
@@ -189,7 +189,7 @@ class MusicCog(commands.Cog):
         resolve_task = asyncio.create_task(player.source_manager.resolve(query, ctx.author))
 
 
-        load_ico = getattr(player, "guild_emojis", {}).get("loading") or b_ico(b, "loading", "🔍")
+        load_ico = getattr(player, "guild_emojis", {}).get("loading") or get_guild_themed_icon(self.bot, ctx.guild.id if ctx.guild else None, "loading") or "🔍"
         search_card = self._card(
             f"{load_ico}  {b.symbol} STUDIO ENGINE • RESOLVING STREAM",
             f"Resolving 48kHz studio audio for `{query[:80]}`...",
@@ -494,7 +494,7 @@ class MusicCog(commands.Cog):
             await self._send_v2(ctx, self._error_card("Nothing is currently playing."))
             return
         t = player.current
-        eq = b_ico(b, "eq_live", "◉")
+        eq = getattr(player, "guild_emojis", {}).get("eq_live") or get_guild_themed_icon(self.bot, ctx.guild.id if ctx.guild else None, "eq_live") or "◉"
         dsp_name, dsp_spec, _, _ = get_dsp_info(player.dsp_mode)
         banner = (
             getattr(b, "paused_banner_url", "")

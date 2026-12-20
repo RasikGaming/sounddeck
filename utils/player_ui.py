@@ -311,7 +311,7 @@ class StudioPlayerLayout(ui.LayoutView):
 
         is_paused = p.is_paused
         eq_key = "eq_mono" if getattr(p, "guild_accent_color", None) is not None else "eq_live"
-        eq_emoji = getattr(p, "guild_emojis", {}).get("eq_live") or b_ico(b, eq_key, "") or b_ico(b, "eq_live", "")
+        eq_emoji = getattr(p, "guild_emojis", {}).get("eq_live") or get_guild_themed_icon(self.cog.bot, p.guild_id, "eq_live") or b_ico(b, eq_key, "")
         eq_bars = p.get_animated_eq()
         dot = p.get_live_dot()
 
@@ -499,7 +499,7 @@ class StudioPlayerLayout(ui.LayoutView):
                 _CBButton(
                     self._on_lyrics,
                     emoji=ui_ico(b, "lyrics", "🎤"),
-                    label="Lyric",
+                    label=None,
                     style=discord.ButtonStyle.secondary,
                     custom_id="cv2_lyrics",
                 ),
