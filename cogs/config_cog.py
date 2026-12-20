@@ -1,7 +1,4 @@
 """Per-guild /config dashboard for SoundDeck (live-applied to active player)."""
-import asyncio
-import os
-
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -87,13 +84,14 @@ class ConfigCog(commands.Cog):
             gs = await db.update_guild_settings(ctx.guild.id, **updates)
             if updates.get("accent_color"):
                 hex_u = updates["accent_color"].lstrip("#").upper()
-                g_gif = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "guilds", f"eq-{hex_u}.gif")
-                if not os.path.isfile(g_gif):
+                if hasattr(self.bot, "ensure_guild_theme_emojis"):
                     try:
-                        from scripts.generate_assets import generate_banner_only
-                        await asyncio.get_running_loop().run_in_executor(None, generate_banner_only, hex_u, g_gif)
-                    except Exception:
-                        pass
+                        emojis = await self.bot.ensure_guild_theme_emojis(hex_u)
+                        if player and emojis:
+                            player.guild_emojis = dict(emojis)
+                            player.guild_accent_hex = hex_u
+                    except Exception as e:
+                        print(f"[config] Emoji theme error: {e}", flush=True)
 
             player = getattr(self.bot, "_players", {}).get(ctx.guild.id)
             if player:

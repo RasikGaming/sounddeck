@@ -47,6 +47,8 @@ class MusicPlayer:
         self.dsp_mode = "studio"
         self.guild_accent_color: discord.Color | None = None
         self.guild_banner_path: str = ""
+        self.guild_accent_hex: str = ""
+        self.guild_emojis: dict[str, str] = {}
         self.always_on_247: bool = False
         self.sponsorblock_enabled: bool = True
         self._defaults_applied: bool = False
@@ -139,14 +141,29 @@ class MusicPlayer:
         hex_c = (gs.get("accent_color") or "").strip().lstrip("#").removeprefix("0x")
         if len(hex_c) == 6:
             try:
-                self.guild_accent_color = discord.Color(int(hex_c, 16))
-                gp = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'guilds', f'eq-{hex_c.upper()}.gif')
+                hu = hex_c.upper()
+                self.guild_accent_color = discord.Color(int(hu, 16))
+                self.guild_accent_hex = hu
+                gp = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'guilds', f'eq-{hu}.gif')
                 self.guild_banner_path = gp if os.path.isfile(gp) else ''
+                tm = getattr(self.bot, "_custom_theme_emojis", {})
+                if hu in tm:
+                    self.guild_emojis = dict(tm[hu])
+                elif hasattr(self.bot, "ensure_guild_theme_emojis"):
+                    async def _bg(h=hu):
+                        em = await self.bot.ensure_guild_theme_emojis(h)
+                        if em and self.guild_accent_hex == h:
+                            self.guild_emojis = dict(em)
+                    asyncio.create_task(_bg())
             except ValueError:
                 self.guild_accent_color = None
+                self.guild_accent_hex = ""
+                self.guild_emojis = {}
         else:
             self.guild_accent_color = None
-            self.guild_banner_path = ''
+            self.guild_accent_hex = ""
+            self.guild_banner_path = ""
+            self.guild_emojis = {}
         self.always_on_247 = bool(gs.get("always_on_247", False))
         self.sponsorblock_enabled = bool(gs.get("sponsorblock", True))
         if force or not self._defaults_applied:
@@ -603,8 +620,9 @@ class MusicPlayer:
     def get_progress_bar(self, length: int = 7) -> str:
         fill_char = self.brand.bar_fill if self.brand else "━"
         empty_char = self.brand.bar_empty if self.brand else "─"
+        gk = getattr(self, "guild_emojis", {}).get("knob", "")
         knob_key = "knob_mono" if getattr(self, "guild_accent_color", None) is not None else "knob"
-        custom_knob = (self.brand.emoji(knob_key, "") or self.brand.emoji("knob", "")) if (self.brand and hasattr(self.brand, "emoji")) else ""
+        custom_knob = gk or ((self.brand.emoji(knob_key, "") or self.brand.emoji("knob", "")) if (self.brand and hasattr(self.brand, "emoji")) else "")
         knob_char = custom_knob or (self.brand.bar_knob if self.brand else "🔘")
         if self.brand and hasattr(self.brand, "emoji"):
             state_icon = self.brand.emoji("pause", "⏸️") if self.is_paused else self.brand.emoji("play", "▶️")

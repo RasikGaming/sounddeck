@@ -21,3 +21,6 @@ assets/*.gif
 assets/*.png
 assets/emoji_manifest.json
 !assets/.gitkeep
+
+assets/guilds/
+assets/.emoji_synced_*.json

@@ -145,3 +145,31 @@ async def get_guild_color(brand, guild_id: int | None) -> discord.Color:
     except Exception:
         pass
     return brand.color
+
+
+def get_color_dot(hex_color: str | None) -> str:
+    """Return matching colored dot for any hex color."""
+    if not hex_color:
+        return "🔘"
+    c = hex_color.strip().lstrip("#").upper()
+    if len(c) != 6:
+        return "🔘"
+    try:
+        r, g, b = int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
+    except ValueError:
+        return "🔘"
+    if r > 180 and g < 100 and b < 100:
+        return "🔴"
+    if r < 100 and g > 160 and b < 120:
+        return "🟢"
+    if r > 160 and g < 120 and b > 160:
+        return "🟣"
+    if r > 200 and g > 180 and b < 80:
+        return "🟡"
+    if r > 200 and g > 110 and b < 70:
+        return "🟠"
+    if r < 100 and g < 160 and b > 180:
+        return "🔵"
+    if r > 220 and g > 220 and b > 220:
+        return "⚪"
+    return "🔴" if r > max(g, b) else ("🟢" if g > max(r, b) else "🔵")

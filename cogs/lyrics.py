@@ -351,16 +351,15 @@ class LyricsCog(commands.Cog):
             return
 
         pages = self._paginate(plain_text)
-        g_col = await get_guild_color(b, (interaction.guild.id if interaction.guild else None) if 'interaction' in locals() else (ctx.guild.id if ctx.guild else None))
         layout = LyricsLayout(
             b,
-            color=g_col,
             pages,
             display_label,
             synced_lines=synced_lines,
             player=player,
             track_url=track.webpage_url,
             source_name=source_name,
+            color=await get_guild_color(b, interaction.guild.id if interaction.guild else None),
         )
         await interaction.edit_original_response(view=layout)
 
@@ -423,16 +422,15 @@ class LyricsCog(commands.Cog):
             return
 
         pages = self._paginate(plain_text)
-        g_col = await get_guild_color(b, (interaction.guild.id if interaction.guild else None) if 'interaction' in locals() else (ctx.guild.id if ctx.guild else None))
         layout = LyricsLayout(
             b,
-            color=g_col,
             pages,
             display_label,
             synced_lines=synced_lines,
             player=active_player,
             track_url=active_track_url,
             source_name=source_name,
+            color=await get_guild_color(b, ctx.guild.id if ctx.guild else None),
         )
         await searching_msg.edit(view=layout)
 

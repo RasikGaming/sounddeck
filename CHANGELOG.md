@@ -1,4 +1,8 @@
 # Changelog
+## v1.1.5 - 2026-12-20
+- Fixed cogs/lyrics.py & cogs/telemetry.py argument order; excluded assets/guilds from Git.
+- Full per-guild custom hex theming (/config accent_color generates & uploads matching eq, knob, loading icons, banner & command cards).
+
 ## v1.1.4 - 2026-12-20
 - Applied /config accent_color globally across /stats, /ping, /help, /lyrics, /logs, and command cards.
 - Added universal monochrome eq_mono & knob_mono icons so custom guild colors never clash with cyan emojis.

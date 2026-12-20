@@ -310,7 +310,7 @@ class StudioPlayerLayout(ui.LayoutView):
 
         is_paused = p.is_paused
         eq_key = "eq_mono" if getattr(p, "guild_accent_color", None) is not None else "eq_live"
-        eq_emoji = b_ico(b, eq_key, "") or b_ico(b, "eq_live", "")
+        eq_emoji = getattr(p, "guild_emojis", {}).get("eq_live") or b_ico(b, eq_key, "") or b_ico(b, "eq_live", "")
         eq_bars = p.get_animated_eq()
         dot = p.get_live_dot()
 
@@ -882,7 +882,7 @@ class StudioQueueLayout(ui.LayoutView):
         self.cog = cog
         self.player = player
         self.page = 0
-        self.accent_color = color or brand.color
+        self.accent_color = getattr(player, 'guild_accent_color', None) or cog.brand.color
         self.rebuild()
 
     @property

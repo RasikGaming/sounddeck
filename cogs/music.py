@@ -188,7 +188,7 @@ class MusicCog(commands.Cog):
         resolve_task = asyncio.create_task(player.source_manager.resolve(query, ctx.author))
 
 
-        load_ico = b_ico(b, "loading", "🔍")
+        load_ico = getattr(player, "guild_emojis", {}).get("loading") or b_ico(b, "loading", "🔍")
         search_card = self._card(
             f"{load_ico}  {b.symbol} STUDIO ENGINE • RESOLVING STREAM",
             f"Resolving 48kHz studio audio for `{query[:80]}`...",

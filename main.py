@@ -1,5 +1,5 @@
 """
-SoundDeck v1.1.4 — Unified Launcher (single | fleet | public) & Zero-CDN Asset Engine
+SoundDeck v1.1.5 — Unified Launcher (single | fleet | public) & Zero-CDN Asset Engine
 """
 
 import os
@@ -158,6 +158,7 @@ class SoundDeckBot(_BASE_BOT_CLS):
         super().__init__(**kwargs)
 
         self._players = {}
+        self._custom_theme_emojis: dict[str, dict[str, str]] = {}
         self.session: aiohttp.ClientSession | None = None
         self._warmer_task: asyncio.Task | None = None
         self._asset_refresh_task: asyncio.Task | None = None
@@ -167,6 +168,45 @@ class SoundDeckBot(_BASE_BOT_CLS):
     @property
     def fleet(self):
         return list(self.fleet_registry.values())
+
+    async def ensure_guild_theme_emojis(self, hex_color: str) -> dict[str, str]:
+        hex_u = hex_color.strip().lstrip("#").upper()
+        if len(hex_u) != 6:
+            return {}
+        if hex_u in self._custom_theme_emojis and len(self._custom_theme_emojis[hex_u]) == 3:
+            return self._custom_theme_emojis[hex_u]
+        guilds_dir = os.path.join(_ASSETS_DIR, "guilds")
+        try:
+            from scripts.generate_assets import generate_color_pack
+            paths = await asyncio.get_running_loop().run_in_executor(None, generate_color_pack, hex_u, guilds_dir)
+        except Exception:
+            return {}
+        names = {"eq_live": f"eq_{hex_u.lower()}", "knob": f"knob_{hex_u.lower()}", "loading": f"load_{hex_u.lower()}"}
+        try:
+            existing = {e.name: e for e in await self.fetch_application_emojis()}
+        except Exception:
+            return {}
+        res: dict[str, str] = {}
+        slots_used = len(existing)
+        for key, ename in names.items():
+            if ename in existing:
+                res[key] = str(existing[ename])
+                continue
+            if slots_used >= 1900:
+                continue
+            fp = paths.get(key, "")
+            if os.path.isfile(fp):
+                try:
+                    raw = open(fp, "rb").read()
+                    created = await self.create_application_emoji(name=ename, image=raw)
+                    res[key] = str(created)
+                    slots_used += 1
+                    await asyncio.sleep(0.35)
+                except Exception:
+                    pass
+        if res:
+            self._custom_theme_emojis[hex_u] = res
+        return res
 
     async def _http_socket_warmer(self):
         try:
@@ -473,7 +513,7 @@ async def launch_fleet():
     if not configs:
         print("ERROR: No BOT_1_TOKEN found in .env. Run 'python setup.py' first.", file=sys.stderr, flush=True)
         sys.exit(1)
-    print(f"[startup] Launching SoundDeck v1.1.4 | mode={BOT_MODE} | backend={AUDIO_BACKEND} | bots={len(configs)}", flush=True)
+    print(f"[startup] Launching SoundDeck v1.1.5 | mode={BOT_MODE} | backend={AUDIO_BACKEND} | bots={len(configs)}", flush=True)
     registry: dict[int, SoundDeckBot] = {}
     try:
         await asyncio.gather(*(supervise_bot(c, registry) for c in configs))

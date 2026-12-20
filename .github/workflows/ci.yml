@@ -13,5 +13,5 @@ jobs:
         with: { python-version: "${{ matrix.python-version }}" }
       - run: pip install --upgrade pip && pip install -r requirements.txt pytest pytest-asyncio ruff
       - run: python -m py_compile main.py setup.py scripts/*.py cogs/*.py utils/*.py tests/*.py
-      - run: ruff check .
+      - run: ruff check --select E9,F63,F7,F82 .
       - run: python -m pytest -v

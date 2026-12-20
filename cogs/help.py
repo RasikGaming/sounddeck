@@ -26,7 +26,6 @@ class StudioHelpLayout(ui.LayoutView):
         super().__init__(timeout=timeout)
         self.brand = brand
         self.tab = "playback"
-        self.accent_color = color or brand.color
         self.rebuild()
 
     def _get_page(self) -> tuple[str, str]:
@@ -134,7 +133,6 @@ class StudioHelpLayout(ui.LayoutView):
 
     async def _tab_playback(self, interaction: discord.Interaction, _btn):
         self.tab = "playback"
-        self.accent_color = color or brand.color
         self.rebuild()
         await interaction.response.edit_message(view=self)
 

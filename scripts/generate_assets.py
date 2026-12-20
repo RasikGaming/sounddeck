@@ -73,6 +73,53 @@ def generate_banner_only(hex_color: str, out_gif_path: str):
     frames[0].save(out_gif_path, save_all=True, append_images=frames[1:], duration=55, loop=0, optimize=True)
 
 
+
+def generate_color_pack(hex_color: str, base_dir: str) -> dict[str, str]:
+    """Generate banner + eq + knob + loader in a custom hex color."""
+    hex_u = hex_color.strip().lstrip("#").upper()
+    hi = parse_hex(hex_u)
+    lo = tuple(max(18, int(c * 0.45)) for c in hi)
+    os.makedirs(os.path.join(base_dir, "emojis"), exist_ok=True)
+    banner_p = os.path.join(base_dir, f"eq-{hex_u}.gif")
+    eq_p = os.path.join(base_dir, "emojis", f"eq_{hex_u}.gif")
+    knob_p = os.path.join(base_dir, "emojis", f"knob_{hex_u}.png")
+    load_p = os.path.join(base_dir, "emojis", f"load_{hex_u}.gif")
+    if not os.path.isfile(banner_p):
+        generate_banner_only(hex_u, banner_p)
+    if not os.path.isfile(eq_p):
+        eq_f = []
+        for f in range(16):
+            ph = 2.0 * math.pi * f / 16
+            img = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+            d = ImageDraw.Draw(img)
+            for idx in range(5):
+                amp = 0.25 + 0.75 * (0.5 + 0.5 * math.sin(ph + idx * 1.25))
+                bh = int(amp * 94)
+                d.rounded_rectangle([14 + idx * 21, 112 - bh, 28 + idx * 21, 112], radius=6, fill=lerp_rgb(lo, hi, amp) + (255,))
+            eq_f.append(img)
+        save_rgba_gif(eq_f, eq_p, duration=65)
+    if not os.path.isfile(load_p):
+        ld_f = []
+        for f in range(16):
+            deg = f * (360 / 16)
+            big = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+            d = ImageDraw.Draw(big)
+            d.arc([28, 28, 228, 228], 0, 360, fill=lo + (85,), width=22)
+            d.arc([28, 28, 228, 228], deg, deg + 115, fill=hi + (255,), width=22)
+            ld_f.append(big.resize((128, 128), Image.Resampling.LANCZOS))
+        save_rgba_gif(ld_f, load_p, duration=55)
+    if not os.path.isfile(knob_p):
+        core = lerp_rgb(hi, (255, 255, 255), 0.72)
+        kg = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+        ImageDraw.Draw(kg).ellipse([108, 108, 404, 404], fill=hi + (210,))
+        kg = kg.filter(ImageFilter.GaussianBlur(46))
+        kd = ImageDraw.Draw(kg)
+        kd.ellipse([156, 156, 356, 356], fill=hi + (255,))
+        kd.ellipse([204, 204, 308, 308], fill=core + (255,))
+        kg.resize((128, 128), Image.Resampling.LANCZOS).save(knob_p)
+    return {"banner": banner_p, "eq_live": eq_p, "knob": knob_p, "loading": load_p}
+
+
 def generate_theme(theme: str, hex_color: str, out_dir: str):
     hi = parse_hex(hex_color)
     lo = tuple(max(18, int(c * 0.45)) for c in hi)
