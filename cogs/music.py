@@ -14,6 +14,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from utils.database import db
+from utils.permissions import check_control_access, parse_import_payload
 from utils.player import MusicPlayer
 from utils.lavalink_player import get_backend_player as get_player
 from utils.audio_source import Track, DSP_PRESETS, get_dsp_info, invalidate_cached_track, is_suspicious_artist_or_title
@@ -62,6 +63,13 @@ class MusicCog(commands.Cog):
 
     def _error_card(self, message: str) -> StudioCardLayout:
         return self._card(f"{self.brand.symbol} STUDIO ALERT", message, error=True)
+
+    async def _require_control(self, ctx: commands.Context, player: MusicPlayer) -> bool:
+        ok, reason = await check_control_access(ctx.guild.id, ctx.author, player)
+        if not ok:
+            await self._send_v2(ctx, self._error_card(reason))
+            return False
+        return True
 
     async def _send_v2(
         self, ctx: commands.Context, layout: discord.ui.LayoutView, persistent_prefix: bool = False
@@ -161,7 +169,13 @@ class MusicCog(commands.Cog):
             await self._send_v2(ctx, self._error_card("Join a voice channel first!"))
             return
 
+        gs = await db.get_guild_settings(ctx.guild.id)
+        req_ch = int(gs.get('request_channel_id') or 0)
+        if req_ch and ctx.channel.id != req_ch and not ctx.author.guild_permissions.manage_guild:
+            await ctx.defer(ephemeral=True)
+            return await self._send_v2(ctx, self._error_card(f'Use <#{req_ch}> for music commands in this server.'))
         player = get_player(self.bot, ctx.guild.id)
+        await player.apply_guild_settings()
         connect_task = asyncio.create_task(player.connect(ctx.author.voice.channel))
         resolve_task = asyncio.create_task(player.source_manager.resolve(query, ctx.author))
 
@@ -356,6 +370,8 @@ class MusicCog(commands.Cog):
         await ctx.defer(ephemeral=True)
         b = self.brand
         player = get_player(self.bot, ctx.guild.id)
+        if not await self._require_control(ctx, player):
+            return
         if not player.is_playing() and (player.current is None or not player.is_paused):
             await self._send_v2(ctx, self._error_card("Nothing is currently playing."))
             return
@@ -394,6 +410,8 @@ class MusicCog(commands.Cog):
         await ctx.defer(ephemeral=True)
         b = self.brand
         player = get_player(self.bot, ctx.guild.id)
+        if not await self._require_control(ctx, player):
+            return
         await self._send_v2(
             ctx,
             self._card(
@@ -409,6 +427,8 @@ class MusicCog(commands.Cog):
         await ctx.defer(ephemeral=True)
         b = self.brand
         player = get_player(self.bot, ctx.guild.id)
+        if not await self._require_control(ctx, player):
+            return
         if player.is_paused:
             await self._send_v2(ctx, self._error_card("Playback is already paused."))
             return
@@ -434,6 +454,8 @@ class MusicCog(commands.Cog):
         await ctx.defer(ephemeral=True)
         b = self.brand
         player = get_player(self.bot, ctx.guild.id)
+        if not await self._require_control(ctx, player):
+            return
         if not player.is_paused:
             await self._send_v2(ctx, self._error_card("Playback is not paused."))
             return
@@ -595,6 +617,8 @@ class MusicCog(commands.Cog):
         await ctx.defer(ephemeral=True)
         b = self.brand
         player = get_player(self.bot, ctx.guild.id)
+        if not await self._require_control(ctx, player):
+            return
         count = await player.clear()
         await self._send_v2(
             ctx,
@@ -646,6 +670,8 @@ class MusicCog(commands.Cog):
         await ctx.defer(ephemeral=True)
         b = self.brand
         player = get_player(self.bot, ctx.guild.id)
+        if not await self._require_control(ctx, player):
+            return
         player.autoplay = not player.autoplay
         state = "ON" if player.autoplay else "OFF"
         await self._send_v2(
@@ -664,6 +690,8 @@ class MusicCog(commands.Cog):
         await ctx.defer(ephemeral=True)
         b = self.brand
         player = get_player(self.bot, ctx.guild.id)
+        if not await self._require_control(ctx, player):
+            return
         if not player.queue:
             await self._send_v2(ctx, self._error_card("The upcoming queue is empty."))
             return
@@ -684,6 +712,8 @@ class MusicCog(commands.Cog):
         await ctx.defer(ephemeral=True)
         b = self.brand
         player = get_player(self.bot, ctx.guild.id)
+        if not await self._require_control(ctx, player):
+            return
         count = player.remove_duplicates()
         await self._send_v2(
             ctx,
@@ -700,6 +730,8 @@ class MusicCog(commands.Cog):
         await ctx.defer(ephemeral=True)
         b = self.brand
         player = get_player(self.bot, ctx.guild.id)
+        if not await self._require_control(ctx, player):
+            return
         vc = player._get_voice_client()
         if not vc or not vc.channel:
             await self._send_v2(ctx, self._error_card("Bot is not connected to voice."))
@@ -901,6 +933,8 @@ class MusicCog(commands.Cog):
         """Jump to a specific time in the song (e.g. 1:30 or +15)."""
         await ctx.defer(ephemeral=True)
         player = get_player(self.bot, ctx.guild.id)
+        if not await self._require_control(ctx, player):
+            return
         if player.current is None:
             await self._send_v2(ctx, self._error_card("Nothing is currently playing."))
             return
@@ -938,6 +972,8 @@ class MusicCog(commands.Cog):
         """Fast-forward the current track by N seconds."""
         await ctx.defer(ephemeral=True)
         player = get_player(self.bot, ctx.guild.id)
+        if not await self._require_control(ctx, player):
+            return
         if player.current is None:
             await self._send_v2(ctx, self._error_card("Nothing is currently playing."))
             return
@@ -957,6 +993,8 @@ class MusicCog(commands.Cog):
         """Rewind the current track by N seconds."""
         await ctx.defer(ephemeral=True)
         player = get_player(self.bot, ctx.guild.id)
+        if not await self._require_control(ctx, player):
+            return
         if player.current is None:
             await self._send_v2(ctx, self._error_card("Nothing is currently playing."))
             return
@@ -1094,6 +1132,56 @@ class MusicCog(commands.Cog):
             f"**Total Plays:** `{st['total_plays']}`  |  **Time Listened:** `{hrs:.1f} hrs`\n\n**Top Artists**\n{a_lines}\n\n**Top Tracks**\n{t_lines}",
         ))
 
+
+    @commands.hybrid_command(name="import", aliases=["loadplaylist"])
+    @app_commands.describe(file="Upload a SoundDeck .json export, .m3u8, or .txt tracklist (max 2 MB)")
+    async def import_cmd(self, ctx: commands.Context, file: discord.Attachment):
+        """Import a saved queue or liked-songs file (.json / .m3u8 / .txt)."""
+        await ctx.defer(ephemeral=True)
+        b = self.brand
+        if not ctx.author.voice or not ctx.author.voice.channel:
+            return await self._send_v2(ctx, self._error_card("Join a voice channel first!"))
+        if file.size > 2 * 1024 * 1024:
+            return await self._send_v2(ctx, self._error_card("File too large (max 2 MB)."))
+        try:
+            raw = await file.read()
+            import os as _os
+            max_q = int(_os.environ.get("MAX_QUEUE_SIZE", 100))
+            entries = parse_import_payload(file.filename, raw, max_tracks=max_q)
+        except Exception as exc:
+            return await self._send_v2(ctx, self._error_card(f"Could not parse file: `{exc}`"))
+        if not entries:
+            return await self._send_v2(ctx, self._error_card("No valid tracks found in that file."))
+
+        player = get_player(self.bot, ctx.guild.id)
+        await player.apply_guild_settings()
+        await player.connect(ctx.author.voice.channel)
+        tracks = [
+            Track(
+                title=e["title"] or "Unknown Title",
+                artist=e["artist"] or "Unknown Artist",
+                duration=float(e["duration"] or 0),
+                stream_url="",
+                webpage_url=e["url"],
+                source_url=e["url"] or f"{e['artist']} - {e['title']}",
+                requester=ctx.author,
+                provider="Import",
+                thumbnail="",
+            )
+            for e in entries
+        ]
+        was_active = player.is_actively_running()
+        player.enqueue_many(tracks)
+        player._controller_ctx = ctx
+        if not was_active:
+            player.current = None
+            await player.play_next()
+        await self._update_controller(ctx, player)
+        await self._send_v2(ctx, self._card(
+            f"{b_ico(b, 'queue', '*')}  {b.symbol} PLAYLIST IMPORTED",
+            f"Loaded **{len(tracks)}** track(s) from `{file.filename}`.",
+        ))
+
     # ── Event Listeners ───────────────────────────────────────────────
 
     @commands.Cog.listener()
@@ -1193,7 +1281,7 @@ class MusicCog(commands.Cog):
         vc = player._get_voice_client()
         if vc is not None and vc.channel == channel:
             humans = [m for m in vc.channel.members if not m.bot]
-            if len(humans) == 0:
+            if len(humans) == 0 and not getattr(player, 'always_on_247', False):
                 await player.stop()
                 player.empty_channel_timer = None
 

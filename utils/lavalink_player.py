@@ -51,7 +51,9 @@ class LavalinkPlayer(MusicPlayer):
             vc.autoplay = wavelink.AutoPlayMode.disabled
         elif vc.channel and vc.channel.id != channel.id:
             await vc.move_to(channel)
+        await self.apply_guild_settings()
         await vc.set_volume(int(round(self._volume * 100)))
+        await self.sync_sponsorblock(vc, self.sponsorblock_enabled)
         self._last_activity = time.time()
 
     async def move_to(self, new_channel: discord.VoiceChannel) -> str:
@@ -80,6 +82,28 @@ class LavalinkPlayer(MusicPlayer):
             asyncio.create_task(self._push_vc_status_reliably(self.current, paused=self.is_paused))
             asyncio.create_task(self._sync_global_presence())
         return action
+
+    async def sync_sponsorblock(self, vc=None, enabled: bool = True):
+        """Enable/disable SponsorBlock categories via Lavalink v4 plugin REST API."""
+        vc = vc or self._get_voice_client()
+        node = getattr(vc, "node", None) if vc else None
+        sess = getattr(self.bot, "session", None)
+        sid = getattr(node, "session_id", None) if node else None
+        uri = str(getattr(node, "uri", "")).rstrip("/") if node else ""
+        pw = getattr(node, "password", "") if node else ""
+        if not (sess and not sess.closed and sid and uri):
+            return
+        url = f"{uri}/v4/sessions/{sid}/players/{self.guild_id}/sponsorblock/categories"
+        hdrs = {"Authorization": pw, "Content-Type": "application/json"}
+        try:
+            if enabled:
+                async with sess.put(url, headers=hdrs, json=["sponsor", "intro", "outro", "music_offtopic"]) as r:
+                    await r.read()
+            else:
+                async with sess.delete(url, headers=hdrs) as r:
+                    await r.read()
+        except Exception:
+            pass
 
     async def _apply_lavalink_filters(self, vc, mode: str):
         if vc is None or wavelink is None:
@@ -111,7 +135,8 @@ class LavalinkPlayer(MusicPlayer):
         """Find exact playable in Lavalink using our strict official scorer first."""
         if wavelink is None:
             return None
-        query = track.webpage_url if (track.webpage_url and "youtube.com/watch" in track.webpage_url) else None
+        from utils.universal_links import is_native_ytdlp_url
+        query = track.webpage_url if (track.webpage_url and is_native_ytdlp_url(track.webpage_url)) else None
         if not query:
             lead = self.source_manager._clean_artist_label(track.artist)
             clean_t = self.source_manager._clean_song_title(track.title)

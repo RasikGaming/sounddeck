@@ -19,6 +19,7 @@ import discord
 from discord import ui
 
 from utils.database import db
+from utils.permissions import check_control_access
 from utils.audio_source import Track, DSP_PRESETS, get_dsp_info, is_suspicious_artist_or_title
 from utils.player import MusicPlayer
 from utils.lavalink_player import get_backend_player as get_player
@@ -172,7 +173,8 @@ class TrackAddedLayout(ui.LayoutView):
             )
         )
         children.append(ui.TextDisplay(f"-# {b.footer}"))
-        self.add_item(ui.Container(*children, accent_colour=b.color))
+        accent = (getattr(self.player, 'guild_accent_color', None) or b.color) if hasattr(self, 'player') else b.color
+        self.add_item(ui.Container(*children, accent_colour=accent))
 
     async def _on_play_now(self, interaction: discord.Interaction, _btn):
         await interaction.response.defer(ephemeral=True)
@@ -266,7 +268,8 @@ class LikeReceiptLayout(ui.LayoutView):
             )
         )
         children.append(ui.TextDisplay(f"-# Only visible to you • {b.footer}"))
-        self.add_item(ui.Container(*children, accent_colour=b.color))
+        accent = (getattr(self.player, 'guild_accent_color', None) or b.color) if hasattr(self, 'player') else b.color
+        self.add_item(ui.Container(*children, accent_colour=accent))
 
     async def _on_open_vault(self, interaction: discord.Interaction, _btn):
         await interaction.response.defer(ephemeral=True)
@@ -525,7 +528,19 @@ class StudioPlayerLayout(ui.LayoutView):
         pipe_tag = "`48kHz Opus`" if p.dsp_mode == "studio" else f"`48kHz` • `{dsp_name}`"
         children.append(ui.TextDisplay(f"-# {b.footer}  •  {pipe_tag}"))
 
-        self.add_item(ui.Container(*children, accent_colour=b.color))
+        accent = (getattr(self.player, 'guild_accent_color', None) or b.color) if hasattr(self, 'player') else b.color
+        self.add_item(ui.Container(*children, accent_colour=accent))
+
+    async def _guard(self, interaction: discord.Interaction) -> bool:
+        gid = interaction.guild.id if interaction.guild else self.player.guild_id
+        ok, reason = await check_control_access(gid, interaction.user, self.player)
+        if not ok:
+            await interaction.response.send_message(
+                view=StudioCardLayout(self.brand, f"{self.brand.symbol} ACCESS DENIED", reason, color=self.brand.error_color),
+                ephemeral=True,
+            )
+            return False
+        return True
 
     async def _instant_edit(self, interaction: discord.Interaction):
         self.player._last_ui_interaction = time.time()
@@ -539,6 +554,8 @@ class StudioPlayerLayout(ui.LayoutView):
             pass
 
     async def _on_prev(self, interaction: discord.Interaction, _btn):
+        if not await self._guard(interaction):
+            return
         p = self.player
         p._last_ui_interaction = time.time()
         if len(p.history) >= 1:
@@ -565,6 +582,8 @@ class StudioPlayerLayout(ui.LayoutView):
             )
 
     async def _on_pause(self, interaction: discord.Interaction, _btn):
+        if not await self._guard(interaction):
+            return
         p = self.player
         if p.is_paused:
             await p.resume()
@@ -579,6 +598,8 @@ class StudioPlayerLayout(ui.LayoutView):
             )
 
     async def _on_skip(self, interaction: discord.Interaction, _btn):
+        if not await self._guard(interaction):
+            return
         self.player._last_ui_interaction = time.time()
         await interaction.response.defer()
         await self.player.skip()
@@ -611,15 +632,21 @@ class StudioPlayerLayout(ui.LayoutView):
             pass
 
     async def _on_stop(self, interaction: discord.Interaction, _btn):
+        if not await self._guard(interaction):
+            return
         await interaction.response.defer()
         await self.player.stop()
 
     async def _on_loop(self, interaction: discord.Interaction, _btn):
+        if not await self._guard(interaction):
+            return
         cycle = {"off": "track", "track": "queue", "queue": "off"}
         self.player.loop_mode = cycle.get(self.player.loop_mode, "off")
         await self._instant_edit(interaction)
 
     async def _on_shuffle(self, interaction: discord.Interaction, _btn):
+        if not await self._guard(interaction):
+            return
         if not self.player.queue:
             await interaction.response.send_message(
                 view=StudioCardLayout(self.brand, f"{self.brand.symbol} STUDIO QUEUE", "The upcoming queue is empty."),
@@ -630,6 +657,8 @@ class StudioPlayerLayout(ui.LayoutView):
         await self._instant_edit(interaction)
 
     async def _on_autoplay(self, interaction: discord.Interaction, _btn):
+        if not await self._guard(interaction):
+            return
         self.player.autoplay = not self.player.autoplay
         await self._instant_edit(interaction)
 
@@ -654,6 +683,8 @@ class StudioPlayerLayout(ui.LayoutView):
             )
 
     async def _on_dsp(self, interaction: discord.Interaction, select: ui.Select):
+        if not await self._guard(interaction):
+            return
         mode = select.values[0]
         await self.player.set_dsp(mode)
         await self._instant_edit(interaction)
@@ -732,7 +763,8 @@ class QueueFinishedLayout(ui.LayoutView):
             )
         )
         children.append(ui.TextDisplay(f"-# {b.footer}"))
-        self.add_item(ui.Container(*children, accent_colour=b.color))
+        accent = (getattr(self.player, 'guild_accent_color', None) or b.color) if hasattr(self, 'player') else b.color
+        self.add_item(ui.Container(*children, accent_colour=accent))
 
     async def _ensure_voice(self, interaction: discord.Interaction) -> bool:
         vc = self.player._get_voice_client()
@@ -964,7 +996,8 @@ class StudioQueueLayout(ui.LayoutView):
             ),
             ui.TextDisplay(f"-# {foot}"),
         ]
-        self.add_item(ui.Container(*children, accent_colour=b.color))
+        accent = (getattr(self.player, 'guild_accent_color', None) or b.color) if hasattr(self, 'player') else b.color
+        self.add_item(ui.Container(*children, accent_colour=accent))
 
     async def _on_prev(self, interaction: discord.Interaction, _btn):
         if self.page > 0:
@@ -988,6 +1021,10 @@ class StudioQueueLayout(ui.LayoutView):
         await interaction.response.send_modal(_RemoveQueueModal(self))
 
     async def _on_clear(self, interaction: discord.Interaction, _btn):
+        gid = interaction.guild.id if interaction.guild else self.player.guild_id
+        ok, reason = await check_control_access(gid, interaction.user, self.player)
+        if not ok:
+            return await interaction.response.send_message(view=StudioCardLayout(self.brand, f'{self.brand.symbol} ACCESS DENIED', reason, color=self.brand.error_color), ephemeral=True)
         await self.player.clear()
         self.rebuild()
         await interaction.response.edit_message(view=self)
@@ -1151,7 +1188,8 @@ class StudioLogsLayout(ui.LayoutView):
             ),
             ui.TextDisplay(f"-# {foot}"),
         ]
-        self.add_item(ui.Container(*children, accent_colour=b.color))
+        accent = (getattr(self.player, 'guild_accent_color', None) or b.color) if hasattr(self, 'player') else b.color
+        self.add_item(ui.Container(*children, accent_colour=accent))
 
     async def _on_tab_users(self, interaction: discord.Interaction, _btn):
         self.mode = "users"
@@ -1300,7 +1338,8 @@ class LikedSongLayout(ui.LayoutView):
             ),
             ui.TextDisplay(f"-# {b.footer}"),
         ]
-        self.add_item(ui.Container(*children, accent_colour=b.color))
+        accent = (getattr(self.player, 'guild_accent_color', None) or b.color) if hasattr(self, 'player') else b.color
+        self.add_item(ui.Container(*children, accent_colour=accent))
 
     async def _on_prev(self, interaction: discord.Interaction, _btn):
         if self.page > 0:

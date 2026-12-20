@@ -54,3 +54,51 @@ def test_amazon_embed_parser_and_yt_playlist_guard():
 
 def test_hex_parser():
     assert parse_hex("#00E5FF") == (0, 229, 255)
+
+
+def test_import_payload_json_m3u8_txt():
+    from utils.permissions import parse_import_payload
+    j = b'{"format":"sounddeck-v1","tracks":[{"title":"Track A","artist":"Artist A","url":"https://youtube.com/watch?v=123","duration":180}]}'
+    assert parse_import_payload("queue.json", j)[0]["title"] == "Track A"
+    m = b"#EXTM3U\n#EXTINF:210,Daft Punk - One More Time\nhttps://youtube.com/watch?v=abc\n"
+    mp = parse_import_payload("list.m3u8", m)
+    assert mp[0]["artist"] == "Daft Punk" and mp[0]["title"] == "One More Time" and mp[0]["duration"] == 210.0
+    t = b"MGMT - Little Dark Age\nJust a song\n"
+    tp = parse_import_payload("songs.txt", t)
+    assert tp[0]["artist"] == "MGMT" and tp[1]["title"] == "Just a song"
+
+
+def test_dj_and_same_vc_permissions():
+    import types
+    from utils.permissions import check_member_control_access
+
+    ch_a = types.SimpleNamespace(id=10, members=[])
+    ch_b = types.SimpleNamespace(id=20, members=[])
+    role_dj = types.SimpleNamespace(id=99)
+
+    admin = types.SimpleNamespace(id=1, bot=False, roles=[], voice=None, guild_permissions=types.SimpleNamespace(administrator=True, manage_guild=True))
+    outsider = types.SimpleNamespace(id=2, bot=False, roles=[], voice=types.SimpleNamespace(channel=ch_b), guild_permissions=types.SimpleNamespace(administrator=False, manage_guild=False))
+    listener1 = types.SimpleNamespace(id=3, bot=False, roles=[], voice=types.SimpleNamespace(channel=ch_a), guild_permissions=types.SimpleNamespace(administrator=False, manage_guild=False))
+    listener2 = types.SimpleNamespace(id=4, bot=False, roles=[role_dj], voice=types.SimpleNamespace(channel=ch_a), guild_permissions=types.SimpleNamespace(administrator=False, manage_guild=False))
+    ch_a.members = [listener1, listener2]
+    track = types.SimpleNamespace(requester=types.SimpleNamespace(id=999))
+
+    assert check_member_control_access(admin, ch_a, track, dj_role_id=99)[0] is True
+    assert check_member_control_access(outsider, ch_a, track, dj_role_id=0)[0] is False
+    assert check_member_control_access(listener1, ch_a, track, dj_role_id=99)[0] is False
+    assert check_member_control_access(listener2, ch_a, track, dj_role_id=99)[0] is True
+
+
+def test_guild_settings_sqlite_roundtrip(tmp_path):
+    import asyncio
+    from utils.database import AsyncStudioDB
+
+    async def _run():
+        sdb = AsyncStudioDB(str(tmp_path / "test.db"))
+        await sdb.init()
+        saved = await sdb.update_guild_settings(12345, accent_color="#FF344E", default_volume=75, default_dsp="bass", always_on_247=True, sponsorblock=False, dj_role_id=555, request_channel_id=777)
+        loaded = await sdb.get_guild_settings(12345)
+        await sdb.close()
+        assert saved == loaded and loaded["accent_color"] == "#FF344E" and loaded["always_on_247"] is True and loaded["sponsorblock"] is False
+
+    asyncio.run(_run())

@@ -45,6 +45,10 @@ class MusicPlayer:
         self._auto_pause_user_ids: set[int] = set()
         self._volume = 1.0
         self.dsp_mode = "studio"
+        self.guild_accent_color: discord.Color | None = None
+        self.always_on_247: bool = False
+        self.sponsorblock_enabled: bool = True
+        self._defaults_applied: bool = False
         self._anim_tick = 0
 
         self._idle_task: asyncio.Task | None = None
@@ -115,6 +119,25 @@ class MusicPlayer:
         if self.is_paused:
             return "◌"
         return _LIVE_DOTS[self._anim_tick % len(_LIVE_DOTS)]
+
+    async def apply_guild_settings(self, force: bool = False):
+        """Load RAM-cached /config settings into this player instance."""
+        gs = await db.get_guild_settings(self.guild_id)
+        hex_c = (gs.get("accent_color") or "").strip().lstrip("#").removeprefix("0x")
+        if len(hex_c) == 6:
+            try:
+                self.guild_accent_color = discord.Color(int(hex_c, 16))
+            except ValueError:
+                self.guild_accent_color = None
+        else:
+            self.guild_accent_color = None
+        self.always_on_247 = bool(gs.get("always_on_247", False))
+        self.sponsorblock_enabled = bool(gs.get("sponsorblock", True))
+        if force or not self._defaults_applied:
+            self._volume = max(0.0, min(float(gs.get("default_volume", 100)) / 100.0, 2.5))
+            d_dsp = gs.get("default_dsp", "studio")
+            self.dsp_mode = d_dsp if d_dsp else "studio"
+            self._defaults_applied = True
 
     async def set_dsp(self, mode: str) -> tuple[str, str]:
         name, spec, _, _ = get_dsp_info(mode)
@@ -906,10 +929,10 @@ class MusicPlayer:
                 return
             if getattr(vc, "channel", None):
                 humans = [m for m in vc.channel.members if not m.bot]
-                if len(humans) == 0:
+                if len(humans) == 0 and not getattr(self, "always_on_247", False):
                     await self.disconnect()
                     return
-            if not self.is_playing() and not self.is_paused and not self._starting_playback and self.current is None:
+            if not getattr(self, "always_on_247", False) and not self.is_playing() and not self.is_paused and not self._starting_playback and self.current is None:
                 if time.time() - self._last_activity >= IDLE_TIMEOUT_SECONDS:
                     await self.disconnect()
                     return

@@ -12,7 +12,7 @@
 | :--- | :--- | :--- |
 | **`single`** | `native` (`FFmpeg` + `davey`) | 1 bot locked to 1 server - zero Java, instant guild slash sync |
 | **`fleet`** | `native` (`FFmpeg` + `davey`) | Up to 10 branded bots sharing 1 process, DB & Top-100 NVMe Vault |
-| **`public`** | **`lavalink`** (**v4.3.0 + Wavelink 3.5+**) | Unlimited servers - AutoSharded, DAVE E2EE, SponsorBlock, 60s resume |
+| **`public`** | **`lavalink`** (**v4.3.0 + Wavelink 3.5+ (youtube-plugin 1.18.2 + SponsorBlock 3.0.1)**) | Unlimited servers - AutoSharded, DAVE E2EE, SponsorBlock, 60s resume |
 
 ## Core Features
 - **Universal Links:** Spotify (tracks, albums, playlists & shortlinks), **Amazon Music `/embed/`**, Apple Music, Deezer, JioSaavn, Gaana, Wynk, Tidal, SoundCloud & YouTube Playlists.

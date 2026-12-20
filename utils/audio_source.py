@@ -566,7 +566,7 @@ class AudioSourceManager:
                     dur = entry.get("duration") or 0
                     vid_id = str(entry.get("id") or "")
 
-                    if download and vid_id and not is_live and (0 < dur <= _MAX_DOWNLOAD_SECONDS):
+                    if download and os.environ.get("AUDIO_BACKEND", "native").strip().lower() != "lavalink" and vid_id and not is_live and (0 < dur <= _MAX_DOWNLOAD_SECONDS):
                         existing = [
                             m for m in glob.glob(os.path.join(_AUDIO_VAULT_DIR, f"{vid_id}.*"))
                             if not m.endswith(".part") and os.path.getsize(m) > 1024
@@ -891,7 +891,7 @@ class AudioSourceManager:
             elif info.get("url") or info.get("id") or info.get("_local_ram_path"):
                 entry = info
 
-        if not entry or (not entry.get("_local_ram_path") and not entry.get("url")):
+        if not entry or (not entry.get("_local_ram_path") and not entry.get("url") and not entry.get("webpage_url")):
             return None
 
         res = self._entry_to_dict(entry)

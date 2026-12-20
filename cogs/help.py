@@ -83,7 +83,7 @@ class StudioHelpLayout(ui.LayoutView):
             f"**`/removelike <#>`** / **`/clearliked`** — Remove a specific song or clear your vault.\n"
             f"**`/logs [user]`** *(`{p}history`)* — View listening leaderboards, top tracks & recent plays.\n"
             f"**`/wrapped`** — View top artists, tracks & hours listened.\n"
-            f"**`/export`** — Download your queue or liked vault as JSON.\n"
+            f"**`/export`** — Export or use `/import` to load playlists (.json/.m3u8/.txt).\n"
             f"**`/config`** — Server settings (color, DJ role, 24/7, SponsorBlock).\n"
             f"**`/refetch`** — Replace a wrong track match with the official release.\n"
             f"**`/stats`** / **`/ping`** — Check performance and latency."

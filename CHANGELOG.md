@@ -1,4 +1,11 @@
 # Changelog
+## v1.1.0 - 2026-12-20
+- Wired /config live into player & UI (accent_color, default_volume, default_dsp, always_on_247, sponsorblock, dj_role, request_channel).
+- Added centralized DJ role / same-VC / requester guards (utils/permissions.py).
+- Added /import command for SoundDeck .json, .m3u8, and .txt tracklists.
+- Added SponsorBlock v4 REST integration for Lavalink v4.3.0.
+- Expanded pytest unit tests for permissions, import parsing, and guild_settings.
+
 ## v1.0.0 - 2026-12-20
 - Initial AGPL-3.0-only open-source release.
 - Unified BOT_MODE (single, fleet, public) and AUDIO_BACKEND (native, lavalink).

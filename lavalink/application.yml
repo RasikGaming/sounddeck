@@ -1,12 +1,10 @@
 server:
   port: 2333
   address: 0.0.0.0
+
 lavalink:
   plugins:
     - dependency: "dev.lavalink.youtube:youtube-plugin:1.18.2"
-      repository: "https://maven.lavalink.dev/releases"
-      snapshot: false
-    - dependency: "com.github.topi314.lavasrc:lavasrc-plugin:4.8.3"
       repository: "https://maven.lavalink.dev/releases"
       snapshot: false
     - dependency: "com.github.topi314.sponsorblock:sponsorblock-plugin:3.0.1"
@@ -14,8 +12,25 @@ lavalink:
       snapshot: false
   server:
     password: "${LAVALINK_PASSWORD:change_me_strong_password}"
-    sources: { youtube: false, bandcamp: true, soundcloud: true, twitch: true, vimeo: true, http: true, local: false }
-    filters: { volume: true, equalizer: true, karaoke: true, timescale: true, tremolo: true, vibrato: true, distortion: true, rotation: true, channelMix: true, lowPass: true }
+    sources:
+      youtube: false
+      bandcamp: true
+      soundcloud: true
+      twitch: true
+      vimeo: true
+      http: true
+      local: false
+    filters:
+      volume: true
+      equalizer: true
+      karaoke: true
+      timescale: true
+      tremolo: true
+      vibrato: true
+      distortion: true
+      rotation: true
+      channelMix: true
+      lowPass: true
     bufferDurationMs: 400
     frameBufferDurationMs: 5000
     opusEncodingQuality: 10
@@ -23,14 +38,16 @@ lavalink:
     trackStuckThresholdMs: 10000
     useSeekGhosting: true
     gc-warnings: true
+
 plugins:
   youtube:
     enabled: true
     allowSearch: true
     allowDirectVideoIds: true
     allowDirectPlaylistIds: true
-    clients: [MUSIC, ANDROID_VR, WEB, WEBEMBEDDED, TVHTML5EMBEDDED]
-  lavasrc:
-    providers: ['ytsearch:"%ISRC%"', 'ytsearch:%QUERY%']
-    sources: { spotify: true, applemusic: true, deezer: true, jiosaavn: true }
-    spotify: { clientId: "${SPOTIFY_CLIENT_ID:}", clientSecret: "${SPOTIFY_CLIENT_SECRET:}", countryCode: "US", playlistLoadLimit: 6, albumLoadLimit: 6 }
+    clients:
+      - MUSIC
+      - ANDROID_VR
+      - WEB
+      - WEBEMBEDDED
+      - TVHTML5EMBEDDED
