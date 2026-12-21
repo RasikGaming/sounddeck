@@ -232,6 +232,9 @@ class LavalinkPlayer(MusicPlayer):
 
     async def pause(self, auto: bool = False, allowed_users: set[int] | None = None):
         vc = self._get_voice_client()
+        if vc and getattr(vc, "position", None) is not None and vc.position > 0:
+            self.elapsed_offset = float(vc.position) / 1000.0
+            self.start_time = None
         if vc and vc.playing and not vc.paused:
             await vc.pause(True)
         now = time.time()

@@ -171,7 +171,7 @@ class LyricsLayout(ui.LayoutView):
 
             eq_bars = self.player.get_animated_eq() if self.player else "▁▃▆█▆▃▁"
             scrub = self.player.get_progress_bar() if self.player else ""
-            header = f"{eq_ico}  {b.symbol} LIVE SYNCED LYRICS  •  `{eq_bars}`"
+            header = f"{eq_ico}  {b.symbol} LIVE LYRICS • `{eq_bars}`"
             body = f"-# **{self.title_label[:80]}**\n\n" + "\n".join(viewport) + f"\n\n{scrub}"
             foot = f"Live Time-Synced ({self.source_name}) • {b.footer}"
             return header, body, foot
@@ -199,7 +199,7 @@ class LyricsLayout(ui.LayoutView):
                 disabled=(self.live_mode or self.current_page == 0),
             ),
             ui.Button(
-                label="LIVE" if self.live_mode else f"{self.current_page + 1} / {len(self.pages)}",
+                label="ON" if self.live_mode else f"{self.current_page + 1} / {len(self.pages)}",
                 style=discord.ButtonStyle.secondary,
                 disabled=True,
             ),
@@ -212,7 +212,7 @@ class LyricsLayout(ui.LayoutView):
             _LyrBtn(
                 self._on_live,
                 emoji=ui_ico(b, "lyrics", "🎤"),
-                label=("Live: ON" if self.live_mode else "Live Sync") if can_sync else "Static",
+                label=("Live" if self.live_mode else "Sync") if can_sync else "Static",
                 style=(
                     discord.ButtonStyle.success
                     if self.live_mode

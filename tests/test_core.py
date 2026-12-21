@@ -165,3 +165,25 @@ def test_queue_finished_uses_paused_banner():
     bf = build_banner_file(brand, player, True)
     if bf is not None:
         assert f"attachment://{bf.filename}" in str(qf.to_components())
+
+
+def test_lavalink_pause_snapshots_position():
+    import asyncio, time, types
+    from utils.lavalink_player import LavalinkPlayer
+
+    class FakeWL:
+        playing = True
+        paused = False
+        position = 50250
+        async def pause(self, state):
+            self.paused = state
+
+    wl = FakeWL()
+    guild = types.SimpleNamespace(voice_client=wl)
+    bot = types.SimpleNamespace(brand=None, get_guild=lambda _i: guild, _players={}, change_presence=lambda **_k: asyncio.sleep(0))
+    lp = LavalinkPlayer(bot, 1)
+    lp.elapsed_offset = 29.0
+    lp.start_time = time.time()
+    lp._get_voice_client = lambda: wl
+    asyncio.run(lp.pause())
+    assert abs(lp.elapsed_offset - 50.25) < 0.01

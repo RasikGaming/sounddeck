@@ -1,4 +1,8 @@
 # Changelog
+## v1.1.12 - 2026-12-21
+- Fixed Lavalink pause timestamp drift (snapshots authoritative vc.position on pause).
+- Fixed mobile Live Lyrics [LI...] button truncation and wrapped LIVE LYRICS header.
+
 ## v1.1.11 - 2026-12-21
 - Fixed Skip with Auto off (QueueFinishedLayout requested paused PNG while on_queue_finished attached playing GIF, causing Discord 400).
 - Added banner swap on track transitions and Auto/Replay from Queue Finished, plus regression test.
