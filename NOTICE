@@ -2,3 +2,4 @@ SoundDeck - Open-Source Discord Music Engine
 Copyright (C) 2026 SoundDeck Contributors
 Licensed under AGPL-3.0-only. See LICENSE and TRADEMARK.md.
 Dependencies: discord.py, davey, Lavalink v4.3+, Wavelink v3.5+, yt-dlp, FFmpeg.
+- uni-music-links & cv2-audio-deck (MIT) by RasikGaming

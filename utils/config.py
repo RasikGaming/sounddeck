@@ -118,6 +118,10 @@ class BotBrandConfig:
             if val:
                 self._emojis[key] = val
 
+    @property
+    def hex_color(self) -> str:
+        return f"#{self.color.value:06X}"
+
     def emoji(self, key: str, fallback: str = "") -> str:
         return self._emojis.get(key, fallback)
 

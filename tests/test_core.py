@@ -1,6 +1,6 @@
 """Core unit tests for SoundDeck scoring, scrubbers, LRC parsing, Amazon embeds, and asset colors."""
 from utils.audio_source import AudioSourceManager, MATCHER_VERSION, is_suspicious_artist_or_title
-from utils.universal_links import _AmazonEmbedParser, is_yt_playlist_url
+from uni_music_links import _AmazonEmbedParser, is_yt_playlist_url
 from cogs.lyrics import _sanitize_lyrics_query, _parse_lrc_timestamps
 from scripts.generate_assets import parse_hex
 

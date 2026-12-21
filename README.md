@@ -17,6 +17,10 @@
 | **`fleet`** | `native` (`FFmpeg` + `davey`) | Up to 10 branded bots sharing 1 process, DB & Top-100 NVMe Vault |
 | **`public`** | **`lavalink`** (**v4.3.0 + Wavelink 3.5+ (youtube-plugin 1.18.2 + SponsorBlock 3.0.1)**) | Unlimited servers - AutoSharded, DAVE E2EE, SponsorBlock, 60s resume |
 
+## Powered by Open Ecosystem Packages
+- **[`uni-music-links`](https://pypi.org/project/uni-music-links/)** (`MIT`) — Zero-key async music link resolver
+- **[`cv2-audio-deck`](https://pypi.org/project/cv2-audio-deck/)** (`MIT`) — Components V2 music deck UI kit & Zero-CDN asset generator
+
 ## Core Features
 - **Universal Links:** Spotify (tracks, albums, playlists & shortlinks), **Amazon Music `/embed/`**, Apple Music, Deezer, JioSaavn, Gaana, Wynk, Tidal, SoundCloud & YouTube Playlists.
 - **Strict Official Scorer (`MATCHER_VERSION=3`):** Eliminates fake VEVO impersonators, `(UnOfficial)` edits, lyric re-uploaders, slowed/8D spinoffs, and compilations. Use `/refetch` anytime to force-replace a track.

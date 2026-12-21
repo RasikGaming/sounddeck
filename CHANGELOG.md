@@ -1,4 +1,8 @@
 # Changelog
+## v1.2.0 - 2026-12-21
+- Modularized core architecture to depend directly on PyPI packages uni-music-links[amazon]>=0.1.0 and cv2-audio-deck>=0.1.0.
+- Eliminated ~1,100 lines of duplicated resolver, UI, and Pillow asset-generation code.
+
 ## v1.1.12 - 2026-12-21
 - Fixed Lavalink pause timestamp drift (snapshots authoritative vc.position on pause).
 - Fixed mobile Live Lyrics [LI...] button truncation and wrapped LIVE LYRICS header.

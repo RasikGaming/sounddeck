@@ -34,14 +34,16 @@ import discord
 import yt_dlp
 
 from utils.ffmpeg_setup import get_ffmpeg_executable
-from utils.spotify import is_spotify_url, parse_spotify_url, resolve_spotify_link
-from utils.universal_links import (
+from uni_music_links import (
     expand_url,
-    is_url,
     is_shortlink,
-    is_yt_playlist_url,
+    is_spotify_url,
     is_universal_music_url,
+    is_url,
+    is_yt_playlist_url,
+    parse_spotify_url,
     resolve_odesli_track,
+    resolve_spotify_link,
     resolve_universal_link,
 )
 
@@ -1311,7 +1313,7 @@ class AudioSourceManager:
             kind, _sid = parse_spotify_url(raw_q)
             if kind == "track":
                 odesli_task = asyncio.create_task(resolve_odesli_track(raw_q))
-                sp_task = asyncio.create_task(resolve_spotify_link(raw_q))
+                sp_task = asyncio.create_task(resolve_spotify_link(raw_q, max_tracks=int(os.environ.get("MAX_QUEUE_SIZE", "100"))))
                 odesli, sp_list = await asyncio.gather(odesli_task, sp_task)
                 meta = sp_list[0] if sp_list else (odesli or {})
                 direct_yt = (odesli or {}).get("direct_yt_url", "")
@@ -1349,7 +1351,7 @@ class AudioSourceManager:
                     ]
                 return []
 
-            spotify_tracks = await resolve_spotify_link(raw_q)
+            spotify_tracks = await resolve_spotify_link(raw_q, max_tracks=int(os.environ.get("MAX_QUEUE_SIZE", "100")))
             if not spotify_tracks:
                 return []
             return [
@@ -1403,7 +1405,7 @@ class AudioSourceManager:
 
         # 3. Universal Platforms (Amazon Music, Apple Music, Deezer, JioSaavn, Gaana, Wynk, Tidal...)
         if is_universal_music_url(raw_q):
-            uni_tracks = await resolve_universal_link(raw_q)
+            uni_tracks = await resolve_universal_link(raw_q, max_tracks=int(os.environ.get("MAX_QUEUE_SIZE", "100")))
             if not uni_tracks:
                 return []
             if len(uni_tracks) == 1 and uni_tracks[0].get("direct_yt_url"):

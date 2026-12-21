@@ -1,5 +1,5 @@
 """
-SoundDeck v1.1.12 — Unified Launcher (single | fleet | public) & Zero-CDN Asset Engine
+SoundDeck v1.2.0 — Unified Launcher (single | fleet | public) & Zero-CDN Asset Engine
 """
 
 import os
@@ -53,6 +53,8 @@ try:
 except ImportError:
     wavelink = None
 
+from cv2_audio_deck import generate_color_pack, sync_application_emojis
+from uni_music_links import close_sessions
 from utils.config import BOT_MODE, AUDIO_BACKEND, ENABLE_PREFIX_COMMANDS, BotBrandConfig
 from utils.database import db
 from utils.ffmpeg_setup import get_ffmpeg_executable
@@ -177,8 +179,7 @@ class SoundDeckBot(_BASE_BOT_CLS):
             return self._custom_theme_emojis[hex_u]
         guilds_dir = os.path.join(_ASSETS_DIR, "guilds")
         try:
-            from scripts.generate_assets import generate_color_pack
-            paths = await asyncio.get_running_loop().run_in_executor(None, generate_color_pack, hex_u, guilds_dir)
+                        paths = await asyncio.get_running_loop().run_in_executor(None, generate_color_pack, hex_u, guilds_dir)
         except Exception:
             return {}
         names = {"eq_live": f"eq_{hex_u.lower()}", "knob": f"knob_{hex_u.lower()}", "loading": f"load_{hex_u.lower()}"}
@@ -229,6 +230,15 @@ class SoundDeckBot(_BASE_BOT_CLS):
         base_url = os.environ.get("ASSET_BASE_URL", "").strip().rstrip("/")
         theme = self.brand.asset_theme
         local_dir = os.path.join(_ASSETS_DIR, "emojis")
+        if not base_url:
+            try:
+                self.brand._emojis = await sync_application_emojis(
+                    self, assets_dir=_ASSETS_DIR, theme=theme, slot=self.brand.slot, existing_overrides=self.brand._emojis
+                )
+                print(f"[Bot #{self.brand.slot} | {self.brand.name}] Icons active via cv2-audio-deck: {len(self.brand._emojis)}", flush=True)
+            except Exception as exc:
+                print(f"[Bot #{self.brand.slot}] Emoji sync warning: {exc}", flush=True)
+            return
         manifest_path = os.path.join(_ASSETS_DIR, "emoji_manifest.json")
         state_path = os.path.join(_ASSETS_DIR, f".emoji_synced_{self.brand.slot}.json")
 
@@ -513,15 +523,13 @@ async def launch_fleet():
     if not configs:
         print("ERROR: No BOT_1_TOKEN found in .env. Run 'python setup.py' first.", file=sys.stderr, flush=True)
         sys.exit(1)
-    print(f"[startup] Launching SoundDeck v1.1.12 | mode={BOT_MODE} | backend={AUDIO_BACKEND} | bots={len(configs)}", flush=True)
+    print(f"[startup] Launching SoundDeck v1.2.0 | mode={BOT_MODE} | backend={AUDIO_BACKEND} | bots={len(configs)}", flush=True)
     registry: dict[int, SoundDeckBot] = {}
     try:
         await asyncio.gather(*(supervise_bot(c, registry) for c in configs))
     finally:
         from utils.audio_source import close_radio_session
-        from utils.spotify import close_spotify_session
-        from utils.universal_links import close_universal_session
-        for fn in (close_radio_session, close_spotify_session, close_universal_session):
+        for fn in (close_radio_session, close_sessions):
             try:
                 await fn()
             except Exception:

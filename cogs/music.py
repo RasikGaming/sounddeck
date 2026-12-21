@@ -2,7 +2,6 @@
 Music Cog v4.0 — 100% Components V2 Studio OS (Zero Legacy Embeds, 28 Custom Icons)
 """
 
-import os
 import json
 import time
 import asyncio
