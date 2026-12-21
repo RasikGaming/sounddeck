@@ -46,7 +46,7 @@ from utils.universal_links import (
 )
 
 # Bump this integer whenever search/scoring rules change to auto-invalidate stale mappings!
-MATCHER_VERSION = 5
+MATCHER_VERSION = 6
 
 # ── Global IPv4 RAM DNS Cache (Bounded at 512 entries) ────────────────
 _ORIG_GETADDRINFO = socket.getaddrinfo
@@ -176,6 +176,7 @@ YDL_VAULT_DOWNLOAD = {
 YDL_FLAT_SEARCH = {
     **YDL_VAULT_DOWNLOAD,
     "extract_flat": "in_playlist",
+    "ignore_no_formats_error": True,
 }
 
 _CLUTTER_RE = re.compile(
@@ -226,6 +227,22 @@ _LYRIC_REUPLOAD_CHANNELS = (
 _YDL_EXECUTOR = ThreadPoolExecutor(max_workers=3, thread_name_prefix="YTDLPWorker")
 _CACHE_HITS = 0
 _CACHE_MISSES = 0
+_RADIO_SESSION: aiohttp.ClientSession | None = None
+
+
+def _get_radio_session() -> aiohttp.ClientSession:
+    global _RADIO_SESSION
+    if _RADIO_SESSION is None or _RADIO_SESSION.closed:
+        conn = aiohttp.TCPConnector(family=socket.AF_INET, keepalive_timeout=120.0, resolver=aiohttp.ThreadedResolver())
+        _RADIO_SESSION = aiohttp.ClientSession(connector=conn, headers={'User-Agent': _DEFAULT_UA, 'Accept-Language': 'en-US,en;q=0.9'}, timeout=aiohttp.ClientTimeout(total=6.0))
+    return _RADIO_SESSION
+
+
+async def close_radio_session():
+    global _RADIO_SESSION
+    if _RADIO_SESSION and not _RADIO_SESSION.closed:
+        await _RADIO_SESSION.close()
+    _RADIO_SESSION = None
 
 
 def is_suspicious_artist_or_title(artist: str, title: str = "") -> bool:
@@ -543,7 +560,8 @@ class AudioSourceManager:
         loop = asyncio.get_running_loop()
 
         def _extract():
-            opts = YDL_FLAT_SEARCH.copy() if flat else YDL_VAULT_DOWNLOAD.copy()
+            use_flat = flat or os.environ.get('AUDIO_BACKEND', 'native').strip().lower() == 'lavalink'
+            opts = YDL_FLAT_SEARCH.copy() if use_flat else YDL_VAULT_DOWNLOAD.copy()
             if playlist_limit > 0:
                 opts["noplaylist"] = False
                 opts["playlistend"] = playlist_limit
@@ -556,7 +574,7 @@ class AudioSourceManager:
                     info = ydl.extract_info(query, download=False)
                     if info is None:
                         return None
-                    if flat or playlist_limit > 0:
+                    if flat or playlist_limit > 0 or os.environ.get('AUDIO_BACKEND', 'native').strip().lower() == 'lavalink':
                         return info
 
                     entries = info.get("entries")
@@ -786,6 +804,8 @@ class AudioSourceManager:
             if cls._has_unwanted_spinoff(t, user_query):
                 continue
             if _COMPILATION_RE.search(t) and not _COMPILATION_RE.search(u_low):
+                continue
+            if "remix" in t.lower() and "remix" not in u_low:
                 continue
             if dur and float(dur) < 35 and "short" not in u_low:
                 continue

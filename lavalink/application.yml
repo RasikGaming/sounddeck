@@ -28,6 +28,9 @@ plugins:
     allowSearch: true
     allowDirectVideoIds: true
     allowDirectPlaylistIds: true
+    remoteCipher:
+      url: "${YT_CIPHER_URL:https://cipher.kikkia.dev/}"
+      userAgent: "sounddeck"
     clients:
       - TV
       - TVHTML5_SIMPLY

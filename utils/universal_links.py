@@ -624,3 +624,10 @@ async def resolve_universal_link(url: str) -> list[dict]:
                 _LINK_CACHE.clear()
         _LINK_CACHE[cache_key] = (time.time(), results)
     return results
+
+
+async def close_universal_session():
+    global _UNIVERSAL_SESSION
+    if _UNIVERSAL_SESSION and not _UNIVERSAL_SESSION.closed:
+        await _UNIVERSAL_SESSION.close()
+    _UNIVERSAL_SESSION = None

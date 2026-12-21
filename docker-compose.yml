@@ -29,9 +29,22 @@ services:
       - YT_OAUTH_SKIP_INIT=${YT_OAUTH_SKIP_INIT:-true}
       - YT_POT_TOKEN=${YT_POT_TOKEN:-}
       - YT_POT_VISITOR_DATA=${YT_POT_VISITOR_DATA:-}
+      - YT_CIPHER_URL=${YT_CIPHER_URL:-https://cipher.kikkia.dev/}
     volumes:
       - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
       - lavalink-plugins:/opt/Lavalink/plugins
+    logging:
+      driver: "json-file"
+      options: { max-size: "25m", max-file: "3" }
+
+  yt-cipher:
+    image: ghcr.io/kikkia/yt-cipher:master
+    container_name: sounddeck-yt-cipher
+    profiles: ["selfhost-cipher"]
+    restart: unless-stopped
+    environment:
+      - OVERRIDE_SCRIPT_VARIANT=IAS
+      - API_TOKEN=${YT_CIPHER_PASSWORD:-}
     logging:
       driver: "json-file"
       options: { max-size: "25m", max-file: "3" }

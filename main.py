@@ -1,5 +1,5 @@
 """
-SoundDeck v1.1.9 — Unified Launcher (single | fleet | public) & Zero-CDN Asset Engine
+SoundDeck v1.1.10 — Unified Launcher (single | fleet | public) & Zero-CDN Asset Engine
 """
 
 import os
@@ -513,11 +513,19 @@ async def launch_fleet():
     if not configs:
         print("ERROR: No BOT_1_TOKEN found in .env. Run 'python setup.py' first.", file=sys.stderr, flush=True)
         sys.exit(1)
-    print(f"[startup] Launching SoundDeck v1.1.9 | mode={BOT_MODE} | backend={AUDIO_BACKEND} | bots={len(configs)}", flush=True)
+    print(f"[startup] Launching SoundDeck v1.1.10 | mode={BOT_MODE} | backend={AUDIO_BACKEND} | bots={len(configs)}", flush=True)
     registry: dict[int, SoundDeckBot] = {}
     try:
         await asyncio.gather(*(supervise_bot(c, registry) for c in configs))
     finally:
+        from utils.audio_source import close_radio_session
+        from utils.spotify import close_spotify_session
+        from utils.universal_links import close_universal_session
+        for fn in (close_radio_session, close_spotify_session, close_universal_session):
+            try:
+                await fn()
+            except Exception:
+                pass
         await db.close()
 
 

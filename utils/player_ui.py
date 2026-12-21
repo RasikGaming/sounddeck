@@ -47,6 +47,39 @@ def ui_ico(brand, key: str, fallback: str):
     return text
 
 
+def resolve_banner_media(brand, player, is_paused: bool) -> tuple[str, str]:
+    """Return (media_url_or_attachment_uri, local_file_path_if_zero_cdn)."""
+    ext_url = getattr(brand, "paused_banner_url", "") if is_paused else getattr(brand, "banner_url", "")
+    if ext_url:
+        return ext_url, ""
+    base_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
+    hx = getattr(player, "guild_accent_hex", "") if player else ""
+    if hx:
+        g_name = f"paused-{hx}.png" if is_paused else f"eq-{hx}.gif"
+        g_path = os.path.join(base_dir, "guilds", g_name)
+        if not os.path.isfile(g_path) and is_paused:
+            try:
+                from scripts.generate_assets import generate_color_pack
+                generate_color_pack(hx, os.path.join(base_dir, "guilds"))
+            except Exception:
+                pass
+        if os.path.isfile(g_path):
+            return f"attachment://{g_name}", g_path
+    theme = getattr(brand, "asset_theme", "sounddeck")
+    fname = f"paused-{theme}.png" if is_paused else f"eq-{theme}.gif"
+    fpath = os.path.join(base_dir, fname)
+    if os.path.isfile(fpath):
+        return f"attachment://{fname}", fpath
+    return "", ""
+
+
+def build_banner_file(brand, player, is_paused: bool) -> discord.File | None:
+    uri, lpath = resolve_banner_media(brand, player, is_paused)
+    if lpath and uri.startswith("attachment://"):
+        return discord.File(lpath, filename=os.path.basename(lpath))
+    return None
+
+
 class _CBButton(ui.Button):
     def __init__(self, callback_fn, **kwargs):
         super().__init__(**kwargs)
@@ -367,21 +400,7 @@ class StudioPlayerLayout(ui.LayoutView):
         else:
             children.append(ui.TextDisplay(f"{title_block}\n\n{meta_block}"))
 
-        banner_url = (
-            getattr(b, "paused_banner_url", "")
-            if is_paused
-            else getattr(b, "banner_url", "")
-        )
-        if not banner_url:
-            g_bp = getattr(p, "guild_banner_path", "")
-            if g_bp and os.path.isfile(g_bp):
-                banner_url = f"attachment://{os.path.basename(g_bp)}"
-            else:
-                theme = getattr(b, "asset_theme", "sounddeck")
-                fname = f"eq-{theme}.gif"
-                fpath = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", fname)
-                if os.path.isfile(fpath):
-                    banner_url = f"attachment://{fname}"
+        banner_url, _ = resolve_banner_media(b, p, is_paused)
         if banner_url:
             children.append(ui.MediaGallery(discord.MediaGalleryItem(media=banner_url)))
 
@@ -469,7 +488,7 @@ class StudioPlayerLayout(ui.LayoutView):
                 _CBButton(
                     self._on_shuffle,
                     emoji=ui_ico(b, "shuffle", "🔀"),
-                    label="Mix",
+                    label=None,
                     style=discord.ButtonStyle.secondary,
                     custom_id="cv2_shuffle",
                 ),
@@ -552,14 +571,19 @@ class StudioPlayerLayout(ui.LayoutView):
             return False
         return True
 
-    async def _instant_edit(self, interaction: discord.Interaction):
+    async def _instant_edit(self, interaction: discord.Interaction, swap_banner: bool = False):
         self.player._last_ui_interaction = time.time()
         self.rebuild()
+        kwargs = {"view": self}
+        if swap_banner:
+            bf = build_banner_file(self.brand, self.player, self.player.is_paused)
+            if bf is not None:
+                kwargs["attachments"] = [bf]
         try:
             if not interaction.response.is_done():
-                await interaction.response.edit_message(view=self)
+                await interaction.response.edit_message(**kwargs)
             else:
-                await interaction.message.edit(view=self)
+                await interaction.message.edit(**kwargs)
         except discord.HTTPException:
             pass
 
@@ -597,10 +621,10 @@ class StudioPlayerLayout(ui.LayoutView):
         p = self.player
         if p.is_paused:
             await p.resume()
-            await self._instant_edit(interaction)
+            await self._instant_edit(interaction, swap_banner=True)
         elif p.is_playing():
             await p.pause()
-            await self._instant_edit(interaction)
+            await self._instant_edit(interaction, swap_banner=True)
         else:
             await interaction.response.send_message(
                 view=StudioCardLayout(self.brand, f"{self.brand.symbol} STUDIO ALERT", "Nothing is currently playing.", color=self.brand.error_color),
@@ -732,7 +756,7 @@ class QueueFinishedLayout(ui.LayoutView):
             ui.TextDisplay(f"The playback queue has ended. Choose an action below:{last_md}"),
         ]
 
-        paused_banner = getattr(b, "paused_banner_url", "")
+        paused_banner, _ = resolve_banner_media(b, p, is_paused=True)
         if paused_banner:
             children.append(ui.MediaGallery(discord.MediaGalleryItem(media=paused_banner)))
 

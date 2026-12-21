@@ -28,6 +28,7 @@ from utils.player_ui import (
     StudioLogsLayout,
     LikedSongLayout,
     b_ico,
+    build_banner_file,
 )
 
 
@@ -128,7 +129,7 @@ class MusicCog(commands.Cog):
             return
         layout = await self._build_control_layout(player, player._controller_ctx)
         try:
-            await player.controller_message.edit(view=layout)
+            await player.controller_message.edit(view=layout, attachments=[bf]) if (bf := build_banner_file(self.brand, player, player.is_paused)) and isinstance(layout, QueueFinishedLayout) else await player.controller_message.edit(view=layout)
         except discord.NotFound:
             player.controller_message = None
         except discord.HTTPException:
@@ -149,20 +150,16 @@ class MusicCog(commands.Cog):
             player._controller_ctx = ctx
             if player.controller_message:
                 try:
-                    await player.controller_message.edit(view=layout)
+                    bf = build_banner_file(self.brand, player, player.is_paused) if (isinstance(layout, QueueFinishedLayout) or getattr(player, '_swap_banner_next', False)) else None
+                    player._swap_banner_next = False
+                    await player.controller_message.edit(view=layout, attachments=[bf]) if bf else await player.controller_message.edit(view=layout)
                     return
                 except discord.HTTPException:
                     player.controller_message = None
 
             try:
-                send_files = []
-                if not getattr(self.brand, 'banner_url', ''):
-                    theme_n = getattr(self.brand, 'asset_theme', 'sounddeck')
-                    g_bp = getattr(player, 'guild_banner_path', '')
-                    bp = g_bp if (g_bp and os.path.isfile(g_bp)) else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', f'eq-{theme_n}.gif')
-                    if os.path.isfile(bp):
-                        send_files.append(discord.File(bp, filename=os.path.basename(bp)))
-                msg = await ctx.channel.send(view=layout, files=send_files) if send_files else await ctx.channel.send(view=layout)
+                bf = build_banner_file(self.brand, player, player.is_paused)
+                msg = await ctx.channel.send(view=layout, file=bf) if bf else await ctx.channel.send(view=layout)
                 player.controller_message = msg
                 player.controller_channel = msg.channel.id
             except discord.HTTPException:
@@ -452,6 +449,7 @@ class MusicCog(commands.Cog):
             await self._send_v2(ctx, self._error_card("Nothing is currently playing."))
             return
         await player.pause()
+        player._swap_banner_next = True
         await self._send_v2(
             ctx,
             self._card(
@@ -476,6 +474,7 @@ class MusicCog(commands.Cog):
             await self._send_v2(ctx, self._error_card("Playback is not paused."))
             return
         await player.resume()
+        player._swap_banner_next = True
         await self._send_v2(
             ctx,
             self._card(
@@ -1211,7 +1210,7 @@ class MusicCog(commands.Cog):
             return
         layout = await self._build_control_layout(player, player._controller_ctx)
         try:
-            await player.controller_message.edit(view=layout)
+            await player.controller_message.edit(view=layout, attachments=[bf]) if (bf := build_banner_file(self.brand, player, player.is_paused)) and isinstance(layout, QueueFinishedLayout) else await player.controller_message.edit(view=layout)
         except discord.HTTPException:
             try:
                 await player.controller_message.delete()
@@ -1226,7 +1225,7 @@ class MusicCog(commands.Cog):
             return
         layout = QueueFinishedLayout(self, player, player._controller_ctx)
         try:
-            await player.controller_message.edit(view=layout)
+            await player.controller_message.edit(view=layout, attachments=[bf]) if (bf := build_banner_file(self.brand, player, player.is_paused)) and isinstance(layout, QueueFinishedLayout) else await player.controller_message.edit(view=layout)
         except discord.HTTPException:
             pass
 
@@ -1294,6 +1293,7 @@ class MusicCog(commands.Cog):
                 allowed_users = getattr(player, "_auto_pause_user_ids", set())
                 if member.id in allowed_users:
                     await player.resume()
+                    player._swap_banner_next = True
                     if player._controller_ctx:
                         await self._update_controller(player._controller_ctx, player)
 
@@ -1352,13 +1352,8 @@ class MusicCog(commands.Cog):
                     pass
                 layout = await self._build_control_layout(player, ctx)
                 try:
-                    send_files = []
-                    if not getattr(self.brand, 'banner_url', ''):
-                        theme_n = getattr(self.brand, 'asset_theme', 'sounddeck')
-                        bp = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', f'eq-{theme_n}.gif')
-                        if os.path.isfile(bp):
-                            send_files.append(discord.File(bp, filename=f'eq-{theme_n}.gif'))
-                    msg = await ctx.channel.send(view=layout, files=send_files) if send_files else await ctx.channel.send(view=layout)
+                    bf = build_banner_file(self.brand, player, player.is_paused)
+                    msg = await ctx.channel.send(view=layout, file=bf) if bf else await ctx.channel.send(view=layout)
                     player.controller_message = msg
                     player.controller_channel = msg.channel.id
                 except discord.HTTPException:

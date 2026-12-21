@@ -355,3 +355,9 @@ async def resolve_spotify_link(url: str) -> list[dict]:
             pass
 
     return []
+
+async def close_spotify_session():
+    global _SPOTIFY_SESSION
+    if _SPOTIFY_SESSION and not _SPOTIFY_SESSION.closed:
+        await _SPOTIFY_SESSION.close()
+    _SPOTIFY_SESSION = None

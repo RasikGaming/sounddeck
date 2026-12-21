@@ -133,3 +133,21 @@ def test_lavalink_player_polymorphic_methods():
     lp = LavalinkPlayer(bot, 1)
     asyncio.run(lp._vc_stop(wl))
     assert skipped == [True]
+
+
+def test_color_pack_includes_paused_png(tmp_path):
+    import os
+    from scripts.generate_assets import generate_color_pack
+    pack = generate_color_pack("#FF344E", str(tmp_path))
+    for k in ("banner", "paused", "eq_live", "knob", "loading"):
+        assert k in pack and os.path.isfile(pack[k])
+
+
+def test_plain_search_blocks_unrequested_remix():
+    from utils.audio_source import AudioSourceManager
+    entries = [
+        {"title": "Flower In A Hurricane (BTSM REMIX)", "uploader": "BTSM", "duration": 231, "view_count": 900000},
+        {"title": "Justice - Flower In A Hurricane (ft Tame Impala)", "uploader": "Justice", "duration": 221, "view_count": 46000000},
+    ]
+    w = AudioSourceManager._pick_official_entry(entries, "flower in a hurricane")
+    assert w and "remix" not in w["title"].lower()

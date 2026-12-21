@@ -154,6 +154,9 @@ class MusicPlayer:
                         em = await self.bot.ensure_guild_theme_emojis(h)
                         if em and self.guild_accent_hex == h:
                             self.guild_emojis = dict(em)
+                            mc = self.bot.get_cog("MusicCog")
+                            if mc and self.current and self.controller_message:
+                                await mc._refresh_controller_tick(self)
                     asyncio.create_task(_bg())
             except ValueError:
                 self.guild_accent_color = None

@@ -117,7 +117,16 @@ def generate_color_pack(hex_color: str, base_dir: str) -> dict[str, str]:
         kd.ellipse([156, 156, 356, 356], fill=hi + (255,))
         kd.ellipse([204, 204, 308, 308], fill=core + (255,))
         kg.resize((128, 128), Image.Resampling.LANCZOS).save(knob_p)
-    return {"banner": banner_p, "eq_live": eq_p, "knob": knob_p, "loading": load_p}
+    paused_p = os.path.join(base_dir, f"paused-{hex_u}.png")
+    if not os.path.isfile(paused_p):
+        bg = tuple(max(6, int(c * 0.06)) for c in hi)
+        pm = Image.new("RGB", (600, 28), bg)
+        pd = ImageDraw.Draw(pm)
+        for i in range(46):
+            x0 = int(18 + i * ((600 - 36) / 46))
+            pd.rounded_rectangle([x0, 12, x0 + 6, 16], radius=2, fill=lo)
+        pm.save(paused_p, optimize=True)
+    return {"banner": banner_p, "paused": paused_p, "eq_live": eq_p, "knob": knob_p, "loading": load_p}
 
 
 def generate_theme(theme: str, hex_color: str, out_dir: str):

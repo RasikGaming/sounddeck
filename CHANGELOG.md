@@ -1,4 +1,9 @@
 # Changelog
+## v1.1.10 - 2026-12-21
+- Restored static paused flatline banner PNG in Zero-CDN mode (swapped in place only on Pause/Resume/Queue Finished).
+- Fixed mobile Row 1 'Au...' truncation (icon-only Shuffle button).
+- Added Lavalink remoteCipher (yt-cipher) + optional selfhost-cipher sidecar, unrequested REMIX guard in plain-text search, persistent _RADIO_SESSION, forced flat yt-dlp in lavalink mode (~1s faster /play), and clean HTTP session shutdown.
+
 ## v1.1.9 - 2026-12-21
 - Added missing MusicCog._guild_color() (fixes AttributeError in /play and /grab).
 - Removed run_coroutine_threadsafe().result() deadlock in utils/config.py (non-blocking RAM cache lookup).
