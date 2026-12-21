@@ -7,6 +7,8 @@
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](pyproject.toml)
 [![Lavalink v4.3+](https://img.shields.io/badge/Lavalink-v4.3%2B%20DAVE-red.svg)](lavalink/application.yml)
 
+<p align="center"><img src="docs/demo.gif" width="380" alt="SoundDeck Demo" /></p>
+
 ## Why SoundDeck?
 
 | Mode (`BOT_MODE`) | Default Backend | Designed For |
