@@ -146,7 +146,7 @@ class LyricsLayout(ui.LayoutView):
     def _build_body(self) -> tuple[str, str, str]:
         b = self.brand
         mic = b_ico(b, "lyrics", "🎤")
-        eq_ico = b_ico(b, "eq_live", "◉")
+        eq_ico = (getattr(self.player, "guild_emojis", {}).get("eq_live") if self.player else "") or (get_guild_themed_icon(self.player.bot, self.player.guild_id, "eq_live") if self.player else "") or b_ico(b, "eq_live", "*")
 
         if self.live_mode and self._can_live_sync():
             pos = self.player.get_position() if self.player else 0.0
@@ -326,6 +326,7 @@ class LyricsCog(commands.Cog):
         clean_title, clean_artist, variants = _sanitize_lyrics_query(track.title, track.artist)
         display_label = f"{clean_title} — {clean_artist}" if clean_artist else clean_title
         gid = interaction.guild.id if interaction.guild else None
+        g_col = await get_guild_color(b, gid)
         load_ico = get_guild_themed_icon(self.bot, gid, "loading") or "🔍"
 
         await interaction.response.send_message(
@@ -333,6 +334,7 @@ class LyricsCog(commands.Cog):
                 b,
                 f"{load_ico}  {b.symbol} RESOLVING STUDIO LYRICS",
                 f"Searching synced lyrics for **{display_label[:75]}**...",
+            color=g_col,
             ),
             ephemeral=True,
         )
@@ -347,6 +349,7 @@ class LyricsCog(commands.Cog):
                     f"{b_ico(b, 'lyrics', '🎤')}  {b.symbol} LYRICS UNAVAILABLE",
                     f"No lyrics found for **{display_label[:80]}**.\n"
                     "-# Tip: Try `/lyrics Artist - Song Title` for manual lookup.",
+            color=g_col,
                 )
             )
             return
@@ -360,7 +363,7 @@ class LyricsCog(commands.Cog):
             player=player,
             track_url=track.webpage_url,
             source_name=source_name,
-            color=await get_guild_color(b, gid),
+            color=g_col,
         )
         await interaction.edit_original_response(view=layout)
 
@@ -397,11 +400,13 @@ class LyricsCog(commands.Cog):
                 clean_title, clean_artist, variants = _sanitize_lyrics_query(raw_q, "")
 
         gid = ctx.guild.id if ctx.guild else None
+        g_col = await get_guild_color(b, gid)
         load_ico = get_guild_themed_icon(self.bot, gid, "loading") or "🔍"
         searching_layout = StudioCardLayout(
             b,
             f"{load_ico}  {b.symbol} RESOLVING STUDIO LYRICS",
             f"Searching synced lyrics for **{display_label[:75]}**...",
+            color=g_col,
         )
         if ctx.interaction:
             searching_msg = await ctx.send(view=searching_layout, ephemeral=True)
@@ -419,6 +424,7 @@ class LyricsCog(commands.Cog):
                     f"{b_ico(b, 'lyrics', '🎤')}  {b.symbol} LYRICS UNAVAILABLE",
                     f"No lyrics found for **{display_label[:80]}**.\n"
                     "-# Tip: Try `/lyrics Artist - Song Title` for manual lookup.",
+            color=g_col,
                 )
             )
             return
@@ -432,7 +438,7 @@ class LyricsCog(commands.Cog):
             player=active_player,
             track_url=active_track_url,
             source_name=source_name,
-            color=await get_guild_color(b, gid),
+            color=g_col,
         )
         await searching_msg.edit(view=layout)
 

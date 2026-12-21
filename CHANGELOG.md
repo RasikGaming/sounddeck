@@ -1,4 +1,9 @@
 # Changelog
+## v1.1.9 - 2026-12-21
+- Added missing MusicCog._guild_color() (fixes AttributeError in /play and /grab).
+- Removed run_coroutine_threadsafe().result() deadlock in utils/config.py (non-blocking RAM cache lookup).
+- Fixed remaining cyan leaks in TrackAddedLayout._on_play_now, LikeReceiptLayout, StudioPlayerLayout idle/shuffle/lyrics/logs, StudioQueueLayout eq_live, LikedSongLayout empty/play-all, LyricsLayout eq_live/loading/unavailable cards, /grab DM, _seek_card, and playliked.
+
 ## v1.1.8 - 2026-12-20
 - Propagated guild accent color to TrackAddedLayout (remove/bump) and /grab DM card.
 - Hardened _send_v2 layout recoloring.

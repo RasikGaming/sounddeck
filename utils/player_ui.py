@@ -191,6 +191,7 @@ class TrackAddedLayout(ui.LayoutView):
             f"{b_ico(b, 'play', '▶️')}  {b.symbol} BUMPED TO NOW PLAYING",
             f"**[{self.track.title}]({self.track.webpage_url})**\nby **{self.track.artist}** • `{self.track.format_duration()}`",
             thumbnail=self.track.thumbnail or "",
+            color=getattr(self, "accent_color", b.color),
         )
         try:
             await interaction.edit_original_response(view=done)
@@ -236,6 +237,7 @@ class LikeReceiptLayout(ui.LayoutView):
         self.cog = cog
         self.ctx = ctx
         self.user_id = user_id
+        self.accent_color = color or cog.brand.color
         b = cog.brand
         ico = b_ico(b, "like_on", "❤️") if now_liked else b_ico(b, "like_off", "🤍")
         status_title = (
@@ -306,7 +308,7 @@ class StudioPlayerLayout(ui.LayoutView):
             self.add_item(
                 ui.Container(
                     ui.TextDisplay(f"### {b.symbol} STUDIO IDLE\nNo track currently playing."),
-                    accent_colour=b.color,
+                    accent_colour=getattr(self, 'accent_color', None) or (getattr(self.player, 'guild_accent_color', None) if hasattr(self, 'player') else None) or b.color,
                 )
             )
             return
@@ -658,7 +660,7 @@ class StudioPlayerLayout(ui.LayoutView):
             return
         if not self.player.queue:
             await interaction.response.send_message(
-                view=StudioCardLayout(self.brand, f"{self.brand.symbol} STUDIO QUEUE", "The upcoming queue is empty."),
+                view=StudioCardLayout(self.brand, f"{self.brand.symbol} STUDIO QUEUE", "The upcoming queue is empty.", color=getattr(self.player, "guild_accent_color", None) or self.brand.color),
                 ephemeral=True,
             )
             return
@@ -677,7 +679,7 @@ class StudioPlayerLayout(ui.LayoutView):
 
     async def _on_logs(self, interaction: discord.Interaction, _btn):
         await interaction.response.defer(ephemeral=True)
-        layout = StudioLogsLayout(self.brand, interaction.guild)
+        layout = StudioLogsLayout(self.brand, interaction.guild, color=getattr(self.player, 'guild_accent_color', None) or self.brand.color)
         await layout.rebuild_async()
         await interaction.followup.send(view=layout, ephemeral=True)
 
@@ -687,7 +689,7 @@ class StudioPlayerLayout(ui.LayoutView):
             await lyrics_cog.open_lyrics_for_interaction(interaction, self.player)
         else:
             await interaction.response.send_message(
-                view=StudioCardLayout(self.brand, f"{self.brand.symbol} LYRICS", "Lyrics module is loading—use `/lyrics`."),
+                view=StudioCardLayout(self.brand, f"{self.brand.symbol} LYRICS", "Lyrics module is loading—use `/lyrics`.", color=getattr(self.player, "guild_accent_color", None) or self.brand.color),
                 ephemeral=True,
             )
 
@@ -831,7 +833,7 @@ class QueueFinishedLayout(ui.LayoutView):
 
     async def _on_logs(self, interaction: discord.Interaction, _btn):
         await interaction.response.defer(ephemeral=True)
-        layout = StudioLogsLayout(self.brand, interaction.guild)
+        layout = StudioLogsLayout(self.brand, interaction.guild, color=getattr(self.player, 'guild_accent_color', None) or self.brand.color)
         await layout.rebuild_async()
         await interaction.followup.send(view=layout, ephemeral=True)
 
@@ -904,7 +906,7 @@ class StudioQueueLayout(ui.LayoutView):
         self.page = max(0, min(self.page, total_pages - 1))
         has_q = len(p.queue) > 0
         q_ico = b_ico(b, "queue", "📋")
-        eq_ico = b_ico(b, "eq_live", p.get_live_dot())
+        eq_ico = getattr(p, "guild_emojis", {}).get("eq_live") or get_guild_themed_icon(self.cog.bot, p.guild_id, "eq_live") or p.get_live_dot()
 
         sections = []
         if p.current:
@@ -1074,6 +1076,7 @@ class StudioLogsLayout(ui.LayoutView):
         self.target_user = target_user
         self.mode = "users"
         self.page = 0
+        self.accent_color = color or brand.color
 
     @staticmethod
     def _total_pages(total_items: int, per_page: int) -> int:
@@ -1298,7 +1301,7 @@ class LikedSongLayout(ui.LayoutView):
                     ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
                     ui.TextDisplay("Your Liked Songs Vault is empty. Click the heart on the player or use `/like` to save tracks."),
                     ui.TextDisplay(f"-# {b.footer}"),
-                    accent_colour=b.color,
+                    accent_colour=getattr(self, 'accent_color', None) or (getattr(self.player, 'guild_accent_color', None) if hasattr(self, 'player') else None) or b.color,
                 )
             )
             return
@@ -1416,6 +1419,7 @@ class LikedSongLayout(ui.LayoutView):
                     self.brand,
                     f"{b_ico(self.brand, 'like_on', '❤️')}  {self.brand.symbol} VAULT QUEUED",
                     f"Loaded **{added}** liked song(s) into the active studio session.",
+                    color=self.accent_color,
                 ),
                 ephemeral=True,
             )

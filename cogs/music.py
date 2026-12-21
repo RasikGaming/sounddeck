@@ -41,6 +41,9 @@ class MusicCog(commands.Cog):
     def brand(self):
         return self.bot.brand
 
+    async def _guild_color(self, ctx: commands.Context) -> discord.Color:
+        return await get_guild_color(self.brand, ctx.guild.id if ctx.guild else None)
+
     def _card(
         self,
         title: str,
@@ -852,7 +855,7 @@ class MusicCog(commands.Cog):
         await player.add_track(resolved_track)
         if was_playing:
             await self._send_v2(
-                ctx, TrackAddedLayout(self, player, resolved_track, pos, ctx.author), persistent_prefix=True
+                ctx, TrackAddedLayout(self, player, resolved_track, pos, ctx.author, color=await self._guild_color(ctx)), persistent_prefix=True
             )
         else:
             await self._send_v2(
@@ -1037,6 +1040,7 @@ class MusicCog(commands.Cog):
             f"{urllib.parse.quote(track.title)}%20"
             f"{urllib.parse.quote(track.artist)}"
         )
+        col = await self._guild_color(ctx)
         dm_card = self._card(
             f"{b_ico(b, 'like_on', '❤️')}  {b.symbol} {b.name} • SAVED STUDIO TRACK",
             f"## [{track.title}]({track.webpage_url})\n"
@@ -1045,6 +1049,7 @@ class MusicCog(commands.Cog):
             thumbnail=track.thumbnail or "",
             banner=getattr(b, "banner_url", ""),
             link_buttons=[("Open Stream", track.webpage_url), ("Open in Spotify", spotify_url)],
+            color=col,
         )
         try:
             await ctx.author.send(view=dm_card)
@@ -1058,6 +1063,7 @@ class MusicCog(commands.Cog):
             self._card(
                 f"{b_ico(b, 'play', '▶️')}  {b.symbol} STUDIO DISPATCH • SENT TO DM",
                 f"Dispatched **{track.title}** card & links to your DMs.",
+                color=col,
             ),
         )
 

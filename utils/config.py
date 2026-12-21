@@ -175,24 +175,22 @@ def get_color_dot(hex_color: str | None) -> str:
     return "🔴" if r > max(g, b) else ("🟢" if g > max(r, b) else "🔵")
 
 
-def get_guild_themed_icon(bot, guild_id: int | None, key: str) -> str:
-    """Return theme-matched custom emoji or matching color dot. Never leaks cyan on custom themes!"""
-    if not guild_id:
+def get_guild_themed_icon(bot, guild_id: int | None, key: str, accent_hex: str = "") -> str:
+    """Non-blocking RAM-cache lookup for themed icon; never leaks cyan on custom colors."""
+    if not guild_id and not accent_hex:
         return bot.brand.emoji(key, "")
     try:
         from utils.database import db
-        gs = db._settings_cache.get(guild_id)
-        if not gs:
-            import asyncio
-            gs = asyncio.run_coroutine_threadsafe(db.get_guild_settings(guild_id), bot.loop).result(timeout=0.1)
-        if gs and gs.get("accent_color"):
-            hex_u = gs["accent_color"].strip().lstrip("#").upper()
-            if len(hex_u) == 6:
-                custom_map = getattr(bot, "_custom_theme_emojis", {}).get(hex_u, {})
-                if key in custom_map:
-                    return custom_map[key]
-                if key in ("eq_live", "loading", "knob"):
-                    return get_color_dot(hex_u)
+        hx = accent_hex.strip().lstrip("#").upper()
+        if not hx and guild_id:
+            gs = db._settings_cache.get(guild_id)
+            hx = (gs.get("accent_color") or "").strip().lstrip("#").upper() if gs else ""
+        if len(hx) == 6:
+            cmap = getattr(bot, "_custom_theme_emojis", {}).get(hx, {})
+            if key in cmap:
+                return cmap[key]
+            if key in ("eq_live", "loading", "knob"):
+                return get_color_dot(hx)
     except Exception:
         pass
     return bot.brand.emoji(key, "")
