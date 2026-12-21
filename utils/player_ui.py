@@ -827,6 +827,7 @@ class QueueFinishedLayout(ui.LayoutView):
         self.player._cancel_idle_task()
         if self.player.history and self.player.current is None:
             self.player.current = self.player.history.pop()
+        self.player._swap_banner_next = True
         await self.player.play_next()
         await self.cog._update_controller(self.ctx, self.player)
 
@@ -852,7 +853,8 @@ class QueueFinishedLayout(ui.LayoutView):
         self.player.queue = list(self.player.history)
         self.player.history.clear()
         if self.player.current is None:
-            await self.player.play_next()
+            self.player._swap_banner_next = True
+        await self.player.play_next()
         await self.cog._update_controller(self.ctx, self.player)
 
     async def _on_logs(self, interaction: discord.Interaction, _btn):

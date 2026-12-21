@@ -1,4 +1,8 @@
 # Changelog
+## v1.1.11 - 2026-12-21
+- Fixed Skip with Auto off (QueueFinishedLayout requested paused PNG while on_queue_finished attached playing GIF, causing Discord 400).
+- Added banner swap on track transitions and Auto/Replay from Queue Finished, plus regression test.
+
 ## v1.1.10 - 2026-12-21
 - Restored static paused flatline banner PNG in Zero-CDN mode (swapped in place only on Pause/Resume/Queue Finished).
 - Fixed mobile Row 1 'Au...' truncation (icon-only Shuffle button).

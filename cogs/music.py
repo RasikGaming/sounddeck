@@ -150,7 +150,7 @@ class MusicCog(commands.Cog):
             player._controller_ctx = ctx
             if player.controller_message:
                 try:
-                    bf = build_banner_file(self.brand, player, player.is_paused) if (isinstance(layout, QueueFinishedLayout) or getattr(player, '_swap_banner_next', False)) else None
+                    bf = build_banner_file(self.brand, player, isinstance(layout, QueueFinishedLayout) or player.is_paused) if (isinstance(layout, QueueFinishedLayout) or getattr(player, '_swap_banner_next', False)) else None
                     player._swap_banner_next = False
                     await player.controller_message.edit(view=layout, attachments=[bf]) if bf else await player.controller_message.edit(view=layout)
                     return
@@ -1209,9 +1209,14 @@ class MusicCog(commands.Cog):
         if not player.controller_message or not player.current or not player._controller_ctx:
             return
         layout = await self._build_control_layout(player, player._controller_ctx)
+        bf = build_banner_file(self.brand, player, player.is_paused)
         try:
-            await player.controller_message.edit(view=layout, attachments=[bf]) if (bf := build_banner_file(self.brand, player, player.is_paused)) and isinstance(layout, QueueFinishedLayout) else await player.controller_message.edit(view=layout)
-        except discord.HTTPException:
+            if bf:
+                await player.controller_message.edit(view=layout, attachments=[bf])
+            else:
+                await player.controller_message.edit(view=layout)
+        except discord.HTTPException as exc:
+            print(f"[ui] on_track_end edit warning: {exc}", flush=True)
             try:
                 await player.controller_message.delete()
             except discord.HTTPException:
@@ -1224,10 +1229,14 @@ class MusicCog(commands.Cog):
         if not player.controller_message or not player._controller_ctx:
             return
         layout = QueueFinishedLayout(self, player, player._controller_ctx)
+        bf = build_banner_file(self.brand, player, True)
         try:
-            await player.controller_message.edit(view=layout, attachments=[bf]) if (bf := build_banner_file(self.brand, player, player.is_paused)) and isinstance(layout, QueueFinishedLayout) else await player.controller_message.edit(view=layout)
-        except discord.HTTPException:
-            pass
+            if bf:
+                await player.controller_message.edit(view=layout, attachments=[bf])
+            else:
+                await player.controller_message.edit(view=layout)
+        except discord.HTTPException as exc:
+            print(f"[ui] on_queue_finished edit warning: {exc}", flush=True)
 
     @commands.Cog.listener()
     async def on_voice_state_update(

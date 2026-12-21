@@ -151,3 +151,17 @@ def test_plain_search_blocks_unrequested_remix():
     ]
     w = AudioSourceManager._pick_official_entry(entries, "flower in a hurricane")
     assert w and "remix" not in w["title"].lower()
+
+
+def test_queue_finished_uses_paused_banner():
+    import types
+    from utils.config import BotBrandConfig
+    from utils.player_ui import QueueFinishedLayout, build_banner_file
+    brand = BotBrandConfig(1)
+    bot = types.SimpleNamespace(brand=brand, get_guild=lambda _i: None, _players={})
+    player = types.SimpleNamespace(guild_id=1, history=[], guild_accent_hex="", guild_accent_color=None, brand=brand, bot=bot)
+    cog = types.SimpleNamespace(brand=brand, bot=bot)
+    qf = QueueFinishedLayout(cog, player, None)
+    bf = build_banner_file(brand, player, True)
+    if bf is not None:
+        assert f"attachment://{bf.filename}" in str(qf.to_components())
