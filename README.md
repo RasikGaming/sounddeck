@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/banner.png" width="100%" alt="SoundDeck Banner" /></p>
+
 # SoundDeck
 
 **Studio-grade, open-source Discord music engine** with a unified Components V2 hardware deck, dual **Native FFmpeg / Lavalink v4.3+ (DAVE E2EE)** backends, **zero-CDN local icon & animated banner generation**, universal multi-platform link resolution, and **zero paywalls or vote locks**.

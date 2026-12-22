@@ -2,6 +2,9 @@ name: SoundDeck CI
 on:
   push: { branches: ["main"] }
   pull_request: { branches: ["main"] }
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
