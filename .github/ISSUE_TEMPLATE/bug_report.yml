@@ -1,0 +1,36 @@
+name: Bug Report
+description: Report a playback, UI, or deployment bug in SoundDeck
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: mode
+    attributes:
+      label: BOT_MODE & AUDIO_BACKEND
+      options:
+        - single + native
+        - single + lavalink
+        - fleet + native
+        - fleet + lavalink
+        - public + lavalink
+        - public + native
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SoundDeck Version / Commit
+      placeholder: v1.2.0
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      placeholder: 1. Run /play ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (REMOVE TOKENS & COOKIES FIRST)
+      render: shell
