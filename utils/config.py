@@ -141,64 +141,12 @@ class BotBrandConfig:
 
 
 async def get_guild_color(brand, guild_id: int | None) -> discord.Color:
-    """Return per-guild custom accent color if configured via /config, else bot brand color."""
-    if not guild_id:
-        return brand.color
-    try:
-        from utils.database import db
-        gs = await db.get_guild_settings(guild_id)
-        hex_c = (gs.get("accent_color") or "").strip().lstrip("#").removeprefix("0x")
-        if len(hex_c) == 6:
-            return discord.Color(int(hex_c, 16))
-    except Exception:
-        pass
+    """Single global hex color per bot."""
     return brand.color
 
 
-def get_color_dot(hex_color: str | None) -> str:
-    """Return matching colored dot for any hex color."""
-    if not hex_color:
-        return "🔘"
-    c = hex_color.strip().lstrip("#").upper()
-    if len(c) != 6:
-        return "🔘"
-    try:
-        r, g, b = int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
-    except ValueError:
-        return "🔘"
-    if r > 180 and g < 100 and b < 100:
-        return "🔴"
-    if r < 100 and g > 160 and b < 120:
-        return "🟢"
-    if r > 160 and g < 120 and b > 160:
-        return "🟣"
-    if r > 200 and g > 180 and b < 80:
-        return "🟡"
-    if r > 200 and g > 110 and b < 70:
-        return "🟠"
-    if r < 100 and g < 160 and b > 180:
-        return "🔵"
-    if r > 220 and g > 220 and b > 220:
-        return "⚪"
-    return "🔴" if r > max(g, b) else ("🟢" if g > max(r, b) else "🔵")
-
 
 def get_guild_themed_icon(bot, guild_id: int | None, key: str, accent_hex: str = "") -> str:
-    """Non-blocking RAM-cache lookup for themed icon; never leaks cyan on custom colors."""
-    if not guild_id and not accent_hex:
-        return bot.brand.emoji(key, "")
-    try:
-        from utils.database import db
-        hx = accent_hex.strip().lstrip("#").upper()
-        if not hx and guild_id:
-            gs = db._settings_cache.get(guild_id)
-            hx = (gs.get("accent_color") or "").strip().lstrip("#").upper() if gs else ""
-        if len(hx) == 6:
-            cmap = getattr(bot, "_custom_theme_emojis", {}).get(hx, {})
-            if key in cmap:
-                return cmap[key]
-            if key in ("eq_live", "loading", "knob"):
-                return get_color_dot(hx)
-    except Exception:
-        pass
-    return bot.brand.emoji(key, "")
+    """Return the active bot global themed icon."""
+    return bot.brand.emoji(key, "") if (bot and getattr(bot, "brand", None)) else ""
+

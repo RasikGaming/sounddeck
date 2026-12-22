@@ -8,6 +8,7 @@ from discord.ext import commands
 from utils.audio_source import get_cache_stats
 from utils.config import AUDIO_BACKEND, BOT_MODE, BOT_OWNER_IDS, detect_cpu_label, detect_ram_mb, get_guild_color, get_guild_themed_icon
 from utils.lavalink_player import get_backend_player as get_player
+from utils.permissions import is_bot_owner
 from utils.player_ui import StudioCardLayout, b_ico
 
 try:
@@ -69,6 +70,9 @@ class TelemetryCog(commands.Cog):
         """Check server hardware performance and live bot status."""
         await ctx.defer(ephemeral=True)
         b = self.brand
+        if not await is_bot_owner(self.bot, ctx.author):
+            card = StudioCardLayout(b, f"{b.symbol} OWNER ONLY", "Only configured **Bot Owner IDs** can view `/stats`.", color=b.error_color)
+            return await (ctx.send(view=card, ephemeral=True) if ctx.interaction is not None else ctx.send(view=card, delete_after=5))
         g_col = await get_guild_color(b, ctx.guild.id if ctx.guild else None)
         host_cpu, total_ram_mb, arch = detect_cpu_label(), detect_ram_mb(), platform.machine()
         cpu_ico, ram_ico, clk_ico, dsp_ico, net_ico = (

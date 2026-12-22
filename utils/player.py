@@ -136,37 +136,12 @@ class MusicPlayer:
         return _LIVE_DOTS[self._anim_tick % len(_LIVE_DOTS)]
 
     async def apply_guild_settings(self, force: bool = False):
-        """Load RAM-cached /config settings into this player instance."""
+        """Load non-color server settings (global bot color lives on self.brand.color)."""
         gs = await db.get_guild_settings(self.guild_id)
-        hex_c = (gs.get("accent_color") or "").strip().lstrip("#").removeprefix("0x")
-        if len(hex_c) == 6:
-            try:
-                hu = hex_c.upper()
-                self.guild_accent_color = discord.Color(int(hu, 16))
-                self.guild_accent_hex = hu
-                gp = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'guilds', f'eq-{hu}.gif')
-                self.guild_banner_path = gp if os.path.isfile(gp) else ''
-                tm = getattr(self.bot, "_custom_theme_emojis", {})
-                if hu in tm:
-                    self.guild_emojis = dict(tm[hu])
-                elif hasattr(self.bot, "ensure_guild_theme_emojis"):
-                    async def _bg(h=hu):
-                        em = await self.bot.ensure_guild_theme_emojis(h)
-                        if em and self.guild_accent_hex == h:
-                            self.guild_emojis = dict(em)
-                            mc = self.bot.get_cog("MusicCog")
-                            if mc and self.current and self.controller_message:
-                                await mc._refresh_controller_tick(self)
-                    asyncio.create_task(_bg())
-            except ValueError:
-                self.guild_accent_color = None
-                self.guild_accent_hex = ""
-                self.guild_emojis = {}
-        else:
-            self.guild_accent_color = None
-            self.guild_accent_hex = ""
-            self.guild_banner_path = ""
-            self.guild_emojis = {}
+        self.guild_accent_color = None
+        self.guild_accent_hex = ""
+        self.guild_banner_path = ""
+        self.guild_emojis = {}
         self.always_on_247 = bool(gs.get("always_on_247", False))
         self.sponsorblock_enabled = bool(gs.get("sponsorblock", True))
         if force or not self._defaults_applied:

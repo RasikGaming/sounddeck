@@ -365,6 +365,8 @@ class MusicCog(commands.Cog):
 
         if not await self._require_control(ctx, player):
             return
+        if not await self._require_control(ctx, player):
+            return
         key = preset.strip().lower()
         if key not in DSP_PRESETS:
             await self._send_v2(
@@ -621,6 +623,11 @@ class MusicCog(commands.Cog):
         ok_cd, rem = check_cooldown("refetch", ctx.author.id, 5.0)
         if not ok_cd:
             return await self._send_v2(ctx, self._error_card(f"Wait `{rem}s` before refetching again."))
+        if not await self._require_control(ctx, player):
+            return
+        ok_cd, rem = check_cooldown("refetch", ctx.author.id, 5.0)
+        if not ok_cd:
+            return await self._send_v2(ctx, self._error_card(f"Wait `{rem}s` before refetching again."))
         old = player.current
         pos = player.get_position()
         invalidate_cached_track(old.webpage_url, old.title, old.artist)
@@ -832,6 +839,8 @@ class MusicCog(commands.Cog):
         """Play a random song from your Liked Songs."""
         await ctx.defer(ephemeral=True)
         b = self.brand
+        if not await self._check_request_channel(ctx):
+            return
         if not await self._check_request_channel(ctx):
             return
         row = await db.get_random_liked(ctx.author.id)
@@ -1144,6 +1153,9 @@ class MusicCog(commands.Cog):
         ok_cd, rem = check_cooldown("export", ctx.author.id, 5.0)
         if not ok_cd:
             return await self._send_v2(ctx, self._error_card(f"Wait `{rem}s` before exporting again."))
+        ok_cd, rem = check_cooldown("export", ctx.author.id, 5.0)
+        if not ok_cd:
+            return await self._send_v2(ctx, self._error_card(f"Wait `{rem}s` before exporting again."))
         if source == "liked":
             rows = await db.get_liked_songs(ctx.author.id)
             items = [{"title": r[1], "artist": r[2], "url": r[0], "duration": r[3]} for r in rows]
@@ -1203,6 +1215,11 @@ class MusicCog(commands.Cog):
             entries = parse_import_payload(file.filename, raw, max_tracks=max_q)
         except Exception as exc:
             return await self._send_v2(ctx, self._error_card(f"Could not parse file: `{exc}`"))
+        if not await self._check_request_channel(ctx):
+            return
+        ok_cd, rem = check_cooldown("import", ctx.author.id, 10.0)
+        if not ok_cd:
+            return await self._send_v2(ctx, self._error_card(f"Wait `{rem}s` before importing again."))
         if not await self._check_request_channel(ctx):
             return
         ok_cd, rem = check_cooldown("import", ctx.author.id, 10.0)

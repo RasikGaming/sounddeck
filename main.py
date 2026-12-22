@@ -211,6 +211,45 @@ class SoundDeckBot(_BASE_BOT_CLS):
             self._custom_theme_emojis[hex_u] = res
         return res
 
+    async def apply_bot_theme(self, hex_color: str) -> None:
+        """Replace this bot's global theme color, banner PNG/GIF, and 3 emojis IN PLACE (stays 30 total!)."""
+        hex_u = hex_color.strip().lstrip("#").upper()
+        if len(hex_u) != 6:
+            return
+        self.brand.color = discord.Color(int(hex_u, 16))
+        theme = self.brand.asset_theme
+        import shutil
+        gdir = os.path.join(_ASSETS_DIR, "guilds")
+        paths = await asyncio.get_running_loop().run_in_executor(None, generate_color_pack, hex_u, gdir)
+        os.makedirs(os.path.join(_ASSETS_DIR, "emojis"), exist_ok=True)
+        for src_k, dst_rel in (
+            ("banner", f"eq-{theme}.gif"),
+            ("paused", f"paused-{theme}.png"),
+            ("eq_live", os.path.join("emojis", f"eq_{theme}.gif")),
+            ("knob", os.path.join("emojis", f"knob_{theme}.png")),
+            ("loading", os.path.join("emojis", f"load_{theme}.gif")),
+        ):
+            if os.path.isfile(paths.get(src_k, "")):
+                shutil.copyfile(paths[src_k], os.path.join(_ASSETS_DIR, dst_rel))
+        names = {"eq_live": f"eq_{theme}", "knob": f"knob_{theme}", "loading": f"load_{theme}"}
+        try:
+            existing = {e.name: e for e in await self.fetch_application_emojis()}
+            for key, ename in names.items():
+                fp = paths.get(key, "")
+                if not os.path.isfile(fp):
+                    continue
+                if ename in existing:
+                    try:
+                        await existing[ename].delete()
+                    except Exception:
+                        pass
+                with open(fp, "rb") as f:
+                    created = await self.create_application_emoji(name=ename, image=f.read())
+                self.brand._emojis[key] = str(created)
+                await asyncio.sleep(0.35)
+        except Exception as exc:
+            print(f"[Bot #{self.brand.slot}] Theme emoji update warning: {exc}", flush=True)
+
     async def _http_socket_warmer(self):
         try:
             await asyncio.sleep(5 + self.brand.slot * 3)
@@ -354,6 +393,11 @@ class SoundDeckBot(_BASE_BOT_CLS):
             headers={"User-Agent": "Mozilla/5.0 (compatible; SoundDeck/1.0)"},
         )
         self._warmer_task = asyncio.create_task(self._http_socket_warmer())
+        gs0 = await db.get_guild_settings(0)
+        if gs0.get("accent_color"):
+            hx = gs0["accent_color"].lstrip("#")
+            if len(hx) == 6:
+                self.brand.color = discord.Color(int(hx, 16))
         asyncio.create_task(self._auto_sync_application_emojis())
         self._asset_refresh_task = asyncio.create_task(self._banner_channel_refresher())
 
