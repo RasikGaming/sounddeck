@@ -11,6 +11,11 @@
 
 <p align="center"><img src="docs/demo.gif" width="380" alt="SoundDeck Demo" /></p>
 
+## Gallery
+| `/config` (Per-Guild Themes) | `/stats` & `/help` | `/logs` & `/grab` DM |
+| :---: | :---: | :---: |
+| <img src="docs/config-cyan.png" width="250" /> <img src="docs/config-emerald.png" width="250" /> | <img src="docs/stats.png" width="250" /> <img src="docs/help.png" width="250" /> | <img src="docs/logs.png" width="250" /> <img src="docs/grab.png" width="250" /> |
+
 ## Why SoundDeck?
 
 | Mode (`BOT_MODE`) | Default Backend | Designed For |
