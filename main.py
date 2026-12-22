@@ -458,6 +458,14 @@ class SoundDeckBot(_BASE_BOT_CLS):
     async def on_ready(self):
         print(f"[ready] Bot #{self.brand.slot} ({self.brand.name}) as {self.user} | {len(self.guilds)} guild(s) | mode={BOT_MODE}", flush=True)
         print("Server marked as running... Done!", flush=True)
+        if ALLOWED_GUILD_IDS:
+            for g in list(self.guilds):
+                if g.id not in ALLOWED_GUILD_IDS:
+                    print(f"[guard] Leaving non-whitelisted guild {g.id} on startup.", flush=True)
+                    try:
+                        await g.leave()
+                    except Exception:
+                        pass
         try:
             await self.change_presence(activity=discord.Streaming(name=self.brand.idle_status, url=self.brand.stream_url))
         except Exception:
