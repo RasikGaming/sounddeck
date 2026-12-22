@@ -351,7 +351,7 @@ class MusicPlayer:
             nxt = self.queue[0]
             if not nxt or (nxt.stream_url and os.path.isfile(nxt.stream_url)):
                 return
-            from utils.universal_links import is_native_ytdlp_url
+            from uni_music_links import is_native_audio_url as is_native_ytdlp_url
             d_url = nxt.webpage_url if (nxt.webpage_url and is_native_ytdlp_url(nxt.webpage_url)) else ""
             match = await self.source_manager.prefetch_to_ram_subprocess(
                 nxt.artist, nxt.title, (nxt.duration or 0) * 1000, direct_url=d_url
@@ -671,7 +671,7 @@ class MusicPlayer:
                 track.stream_url.startswith("/") and not os.path.isfile(track.stream_url)
             )
             if need_resolve:
-                from utils.universal_links import is_native_ytdlp_url
+                from uni_music_links import is_native_audio_url as is_native_ytdlp_url
                 if track.webpage_url and is_native_ytdlp_url(track.webpage_url):
                     match = await self.source_manager._download_target(
                         track.webpage_url, track.webpage_url.lower()

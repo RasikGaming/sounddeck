@@ -1,4 +1,7 @@
 # Changelog
+## v1.2.1 - 2026-12-22
+- Fixed leftover utils.universal_links import in Lavalink playback path (migrated fully to uni_music_links).
+
 ## v1.2.0 - 2026-12-21
 - Modularized core architecture to depend directly on PyPI packages uni-music-links[amazon]>=0.1.0 and cv2-audio-deck>=0.1.0.
 - Eliminated ~1,100 lines of duplicated resolver, UI, and Pillow asset-generation code.

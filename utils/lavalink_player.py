@@ -155,7 +155,7 @@ class LavalinkPlayer(MusicPlayer):
         """Find exact playable in Lavalink using our strict official scorer first."""
         if wavelink is None:
             return None
-        from utils.universal_links import is_native_ytdlp_url
+        from uni_music_links import is_native_audio_url as is_native_ytdlp_url
         query = track.webpage_url if (track.webpage_url and is_native_ytdlp_url(track.webpage_url)) else None
         if not query:
             lead = self.source_manager._clean_artist_label(track.artist)
