@@ -1,5 +1,5 @@
 """
-SoundDeck v1.2.1 — Unified Launcher (single | fleet | public) & Zero-CDN Asset Engine
+SoundDeck v1.2.2 — Unified Launcher (single | fleet | public) & Zero-CDN Asset Engine
 """
 
 import os
@@ -55,7 +55,7 @@ except ImportError:
 
 from cv2_audio_deck import generate_color_pack, sync_application_emojis
 from uni_music_links import close_sessions
-from utils.config import BOT_MODE, AUDIO_BACKEND, ENABLE_PREFIX_COMMANDS, BotBrandConfig
+from utils.config import ALLOWED_GUILD_IDS, AUDIO_BACKEND, BOT_MODE, ENABLE_PREFIX_COMMANDS, MAX_CUSTOM_THEMES, BotBrandConfig
 from utils.database import db
 from utils.ffmpeg_setup import get_ffmpeg_executable
 
@@ -177,6 +177,8 @@ class SoundDeckBot(_BASE_BOT_CLS):
             return {}
         if hex_u in self._custom_theme_emojis and len(self._custom_theme_emojis[hex_u]) == 3:
             return self._custom_theme_emojis[hex_u]
+        if len(self._custom_theme_emojis) >= MAX_CUSTOM_THEMES:
+            return {}
         guilds_dir = os.path.join(_ASSETS_DIR, "guilds")
         try:
                         paths = await asyncio.get_running_loop().run_in_executor(None, generate_color_pack, hex_u, guilds_dir)
@@ -356,12 +358,24 @@ class SoundDeckBot(_BASE_BOT_CLS):
         self._asset_refresh_task = asyncio.create_task(self._banner_channel_refresher())
 
         if AUDIO_BACKEND == "lavalink" and wavelink is not None and self.brand.slot == 1:
-            uri = os.environ.get("LAVALINK_URI", "http://lavalink:2333").strip()
-            pw = os.environ.get("LAVALINK_PASSWORD", "change_me_strong_password").strip()
+            nodes_json = os.environ.get("LAVALINK_NODES", "").strip()
+            nodes = []
+            if nodes_json:
+                try:
+                    for item in json.loads(nodes_json):
+                        if isinstance(item, dict) and item.get("uri") and item.get("password"):
+                            nodes.append(wavelink.Node(uri=item["uri"].strip(), password=item["password"].strip()))
+                except Exception as exc:
+                    print(f"[lavalink] LAVALINK_NODES parse warning: {exc}", flush=True)
+            if not nodes:
+                uri = os.environ.get("LAVALINK_URI", "http://lavalink:2333").strip()
+                pw = os.environ.get("LAVALINK_PASSWORD", "change_me_strong_password").strip()
+                if pw == "change_me_strong_password":
+                    print("[SECURITY] WARNING: LAVALINK_PASSWORD is still default! Change it in .env.", flush=True)
+                nodes = [wavelink.Node(uri=uri, password=pw)]
             try:
-                node = wavelink.Node(uri=uri, password=pw)
-                await wavelink.Pool.connect(nodes=[node], client=self, cache_capacity=200)
-                print(f"[lavalink] Connected to node {uri}", flush=True)
+                await wavelink.Pool.connect(nodes=nodes, client=self, cache_capacity=200)
+                print(f"[lavalink] Connected {len(nodes)} node(s)", flush=True)
             except Exception as exc:
                 print(f"[lavalink] Connection warning: {exc}", flush=True)
 
@@ -408,6 +422,12 @@ class SoundDeckBot(_BASE_BOT_CLS):
     async def on_guild_join(self, guild: discord.Guild):
         if BOT_MODE in ("single", "fleet") and self.brand.guild_id.isdigit() and guild.id != int(self.brand.guild_id):
             print(f"[guard] Leaving unauthorized guild {guild.id} (locked to {self.brand.guild_id}).", flush=True)
+            try:
+                await guild.leave()
+            except Exception:
+                pass
+        elif ALLOWED_GUILD_IDS and guild.id not in ALLOWED_GUILD_IDS:
+            print(f"[guard] Leaving non-whitelisted guild {guild.id} (ALLOWED_GUILD_IDS active).", flush=True)
             try:
                 await guild.leave()
             except Exception:
@@ -523,7 +543,7 @@ async def launch_fleet():
     if not configs:
         print("ERROR: No BOT_1_TOKEN found in .env. Run 'python setup.py' first.", file=sys.stderr, flush=True)
         sys.exit(1)
-    print(f"[startup] Launching SoundDeck v1.2.1 | mode={BOT_MODE} | backend={AUDIO_BACKEND} | bots={len(configs)}", flush=True)
+    print(f"[startup] Launching SoundDeck v1.2.2 | mode={BOT_MODE} | backend={AUDIO_BACKEND} | bots={len(configs)}", flush=True)
     registry: dict[int, SoundDeckBot] = {}
     try:
         await asyncio.gather(*(supervise_bot(c, registry) for c in configs))

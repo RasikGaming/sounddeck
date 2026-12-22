@@ -187,3 +187,33 @@ def test_lavalink_pause_snapshots_position():
     lp._get_voice_client = lambda: wl
     asyncio.run(lp.pause())
     assert abs(lp.elapsed_offset - 50.25) < 0.01
+
+
+def test_ssrf_url_filter():
+    from utils.permissions import is_safe_public_url
+    assert is_safe_public_url("blinding lights")[0] is True
+    assert is_safe_public_url("https://open.spotify.com/track/123")[0] is True
+    assert is_safe_public_url("http://169.254.169.254/latest/meta-data/")[0] is False
+    assert is_safe_public_url("http://127.0.0.1:2333/version")[0] is False
+    assert is_safe_public_url("http://100.115.194.103:8080/")[0] is False
+    assert is_safe_public_url("file:///etc/passwd")[0] is False
+    assert is_safe_public_url("http://localhost:8001/")[0] is False
+
+
+def test_sliding_cooldown():
+    from utils.permissions import check_cooldown
+    assert check_cooldown("unit_test_bucket", 42, 10.0)[0] is True
+    allowed, retry = check_cooldown("unit_test_bucket", 42, 10.0)
+    assert allowed is False and retry > 0
+
+
+def test_import_strips_ssrf_urls():
+    from utils.permissions import parse_import_payload
+    bad = b"#EXTM3U\nhttp://169.254.169.254/latest\nhttps://www.youtube.com/watch?v=abc\n"
+    rows = parse_import_payload("test.m3u8", bad)
+    assert len(rows) == 1 and rows[0]["url"] == "https://www.youtube.com/watch?v=abc"
+
+
+def test_dockerfile_uses_non_root_user():
+    df = open("Dockerfile", "r", encoding="utf-8").read()
+    assert "USER sounddeck" in df

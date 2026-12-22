@@ -20,6 +20,11 @@ lavalink:
     resamplingQuality: HIGH
     trackStuckThresholdMs: 10000
     useSeekGhosting: true
+    # For large public hosts with an IPv6 /64 block (mitigates YouTube 429):
+    # ratelimit:
+    #   ipBlocks: ["2001:db8::/64"]
+    #   strategy: "RotateOnBan"
+    #   searchTriggersFail: true
     gc-warnings: true
 
 plugins:

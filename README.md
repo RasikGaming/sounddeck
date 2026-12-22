@@ -30,7 +30,7 @@
 
 ## Core Features
 - **Universal Links:** Spotify (tracks, albums, playlists & shortlinks), **Amazon Music `/embed/`**, Apple Music, Deezer, JioSaavn, Gaana, Wynk, Tidal, SoundCloud & YouTube Playlists.
-- **Strict Official Scorer (`MATCHER_VERSION=3`):** Eliminates fake VEVO impersonators, `(UnOfficial)` edits, lyric re-uploaders, slowed/8D spinoffs, and compilations. Use `/refetch` anytime to force-replace a track.
+- **Strict Official Scorer (`MATCHER_VERSION=6`):** Eliminates fake VEVO impersonators, `(UnOfficial)` edits, lyric re-uploaders, slowed/8D spinoffs, and compilations. Use `/refetch` anytime to force-replace a track.
 - **Zero-CDN Custom Themes:** Run `python scripts/generate_assets.py --color "#00E5FF" --theme mytheme` to generate animated 46-bar equalizer GIFs + 28 monochrome icons locally. SoundDeck auto-uploads emojis directly to Discord on startup (no domain, no CDN, no manual drag-and-drop).
 - **Components V2 Studio Deck:** Live animated EQ, glowing theme scrub knob, 7-preset real-time DSP rack, per-user Like Vault counter + private receipt, interactive paginated Queue with Jump-To dropdown, and 1-click **Live Time-Synced Karaoke Lyrics**.
 - **Extras:** `/config` per-guild settings, `/sleep` volume fade-out timer, `/wrapped` top artists & hours, `/export` queue/likes JSON, `/join`, `/logs`, `/help`, plus optional PostgreSQL via `DATABASE_URL`.
@@ -53,6 +53,10 @@ docker compose --profile lavalink up -d --build
 
 ### Option 3 - Pelican / Pterodactyl Panel
 Import `pelican-egg-sounddeck.json` and upload the repo into `/home/container`.
+
+## Scaling & Private Multi-Server Tips
+- **One Bot, Multiple Private Servers (No Verification Needed):** Set `BOT_MODE=public`, toggle **Public Bot = OFF** in Discord Developer Portal, and list your servers in `ALLOWED_GUILD_IDS=id1,id2,id3`.
+- **Avoiding YouTube `429` on True Public Hosts:** Configure multi-node `LAVALINK_NODES` JSON failover, enable IPv6 `/64` `ratelimit.ipBlocks` in `lavalink/application.yml`, run the `--profile selfhost-cipher` `yt-cipher` sidecar, or set `YT_PROXY`.
 
 ## Security & Legal
 Never commit `.env`, `cookies.txt`, `likes.db`, or `audio_vault/`. See [PRIVACY.md](PRIVACY.md), [TERMS.md](TERMS.md), and [TRADEMARK.md](TRADEMARK.md).

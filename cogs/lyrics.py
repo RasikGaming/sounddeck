@@ -10,7 +10,8 @@ import discord
 from discord import ui
 from discord.ext import commands
 
-from utils.player import get_player, MusicPlayer
+from utils.permissions import check_cooldown
+from utils.player import MusicPlayer, get_player
 from utils.config import get_guild_color, get_guild_themed_icon
 from utils.player_ui import StudioCardLayout, b_ico, ui_ico
 
@@ -374,6 +375,9 @@ class LyricsCog(commands.Cog):
     async def lyrics(self, ctx: commands.Context, *, query: str = None):
         """View lyrics & live synced karaoke for the current song."""
         await ctx.defer(ephemeral=True)
+        ok_cd, rem = check_cooldown("lyrics", ctx.author.id, 3.0)
+        if not ok_cd:
+            return await self._send_error(ctx, f"Please wait `{rem}s` before searching lyrics again.")
         b = self.brand
         active_player: MusicPlayer | None = None
         active_track_url = ""

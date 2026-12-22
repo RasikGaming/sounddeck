@@ -426,6 +426,8 @@ class MusicPlayer:
         self.pause_timestamp = None
         self._cancel_idle_task()
         await self._sync_global_presence()
+        if os.environ.get("BOT_MODE", "single").strip().lower() == "public":
+            getattr(self.bot, "_players", {}).pop(self.guild_id, None)
 
     async def add_track(self, track: Track):
         self.queue.append(track)

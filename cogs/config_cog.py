@@ -3,6 +3,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 from utils.database import db
+from utils.permissions import check_cooldown
 from utils.audio_source import DSP_PRESETS
 from utils.player_ui import StudioCardLayout, b_ico
 
@@ -84,6 +85,10 @@ class ConfigCog(commands.Cog):
             gs = await db.update_guild_settings(ctx.guild.id, **updates)
             player = getattr(self.bot, "_players", {}).get(ctx.guild.id)
             if updates.get("accent_color"):
+                ok_cd, rem = check_cooldown("cfg_theme", ctx.guild.id, 30.0)
+                if not ok_cd:
+                    card = StudioCardLayout(b, f"{b.symbol} COOLDOWN", f"Wait `{rem}s` before changing theme colors again.", color=b.error_color)
+                    return await (ctx.send(view=card, ephemeral=True) if ctx.interaction else ctx.send(view=card, delete_after=5))
                 hex_u = updates["accent_color"].lstrip("#").upper()
                 if hasattr(self.bot, "ensure_guild_theme_emojis"):
                     try:

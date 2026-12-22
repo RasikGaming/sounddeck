@@ -26,6 +26,10 @@ ENABLE_PREFIX_COMMANDS = os.environ.get(
 BOT_OWNER_IDS: set[int] = {
     int(x.strip()) for x in os.environ.get("BOT_OWNER_IDS", "").split(",") if x.strip().isdigit()
 }
+ALLOWED_GUILD_IDS: set[int] = {
+    int(x.strip()) for x in os.environ.get("ALLOWED_GUILD_IDS", "").split(",") if x.strip().isdigit()
+}
+MAX_CUSTOM_THEMES: int = int(os.environ.get("MAX_CUSTOM_THEMES", "24" if BOT_MODE == "public" else "100"))
 
 _LOCALE_CACHE: dict[str, str] = {}
 

@@ -1,4 +1,10 @@
 # Changelog
+## v1.2.2 - 2026-12-22
+- Added SSRF URL filtering (is_safe_public_url) blocking IMDS/loopback/private/Tailscale URLs.
+- Added sliding per-user/per-guild cooldowns and MAX_CUSTOM_THEMES cap.
+- Added missing DJ/same-VC guards on /volume, /dsp, /refetch, /sleep, /import, plus request_channel parity on /import & /playliked.
+- Added ALLOWED_GUILD_IDS whitelist for private multi-server public mode, multi-node LAVALINK_NODES failover, YT_PROXY, per-loop resolve semaphore, native public-mode player eviction, default Lavalink password warning, and non-root Dockerfile user.
+
 ## v1.2.1 - 2026-12-22
 - Fixed leftover utils.universal_links import in Lavalink playback path (migrated fully to uni_music_links).
 

@@ -14,7 +14,7 @@ from discord.ext import commands
 
 from utils.config import get_guild_color, get_guild_themed_icon
 from utils.database import db
-from utils.permissions import check_control_access, parse_import_payload
+from utils.permissions import check_control_access, check_cooldown, is_safe_public_url, parse_import_payload
 from utils.player import MusicPlayer
 from utils.lavalink_player import get_backend_player as get_player
 from utils.audio_source import Track, DSP_PRESETS, get_dsp_info, invalidate_cached_track, is_suspicious_artist_or_title
@@ -68,6 +68,16 @@ class MusicCog(commands.Cog):
 
     def _error_card(self, message: str) -> StudioCardLayout:
         return self._card(f"{self.brand.symbol} STUDIO ALERT", message, error=True)
+
+    async def _check_request_channel(self, ctx: commands.Context) -> bool:
+        if not ctx.guild or ctx.author.guild_permissions.manage_guild:
+            return True
+        gs = await db.get_guild_settings(ctx.guild.id)
+        req_ch = int(gs.get("request_channel_id") or 0)
+        if req_ch and ctx.channel.id != req_ch:
+            await self._send_v2(ctx, self._error_card(f"Use <#{req_ch}> for music commands in this server."))
+            return False
+        return True
 
     async def _require_control(self, ctx: commands.Context, player: MusicPlayer) -> bool:
         ok, reason = await check_control_access(ctx.guild.id, ctx.author, player)
@@ -175,6 +185,14 @@ class MusicCog(commands.Cog):
             await ctx.defer(ephemeral=True)
             await self._send_v2(ctx, self._error_card("Join a voice channel first!"))
             return
+        ok_u, u_err = is_safe_public_url(query)
+        if not ok_u:
+            await ctx.defer(ephemeral=True)
+            return await self._send_v2(ctx, self._error_card(u_err))
+        ok_cd, rem = check_cooldown("play", ctx.author.id, 2.0)
+        if not ok_cd:
+            await ctx.defer(ephemeral=True)
+            return await self._send_v2(ctx, self._error_card(f"Please wait `{rem}s` before queueing again."))
 
         gs = await db.get_guild_settings(ctx.guild.id)
         req_ch = int(gs.get('request_channel_id') or 0)
@@ -345,6 +363,8 @@ class MusicCog(commands.Cog):
             )
             return
 
+        if not await self._require_control(ctx, player):
+            return
         key = preset.strip().lower()
         if key not in DSP_PRESETS:
             await self._send_v2(
@@ -596,6 +616,11 @@ class MusicCog(commands.Cog):
             await self._send_v2(ctx, self._error_card("Nothing is currently playing."))
             return
 
+        if not await self._require_control(ctx, player):
+            return
+        ok_cd, rem = check_cooldown("refetch", ctx.author.id, 5.0)
+        if not ok_cd:
+            return await self._send_v2(ctx, self._error_card(f"Wait `{rem}s` before refetching again."))
         old = player.current
         pos = player.get_position()
         invalidate_cached_track(old.webpage_url, old.title, old.artist)
@@ -651,6 +676,8 @@ class MusicCog(commands.Cog):
         b = self.brand
         player = get_player(self.bot, ctx.guild.id)
         if vol is not None:
+            if not await self._require_control(ctx, player):
+                return
             scaled = max(0.0, min(vol / 100.0, 2.5))
             await player.set_volume(scaled)
 
@@ -805,6 +832,8 @@ class MusicCog(commands.Cog):
         """Play a random song from your Liked Songs."""
         await ctx.defer(ephemeral=True)
         b = self.brand
+        if not await self._check_request_channel(ctx):
+            return
         row = await db.get_random_liked(ctx.author.id)
         if not row:
             await self._send_v2(ctx, self._error_card("You have no liked songs saved yet."))
@@ -1077,6 +1106,8 @@ class MusicCog(commands.Cog):
         player = get_player(self.bot, ctx.guild.id)
         if not player.current:
             return await self._send_v2(ctx, self._error_card("Nothing is currently playing."))
+        if not await self._require_control(ctx, player):
+            return
 
         old_task = getattr(player, "_sleep_task", None)
         if old_task and not old_task.done():
@@ -1110,6 +1141,9 @@ class MusicCog(commands.Cog):
         """Export your queue or liked songs as a shareable JSON file."""
         await ctx.defer(ephemeral=True)
         import io
+        ok_cd, rem = check_cooldown("export", ctx.author.id, 5.0)
+        if not ok_cd:
+            return await self._send_v2(ctx, self._error_card(f"Wait `{rem}s` before exporting again."))
         if source == "liked":
             rows = await db.get_liked_songs(ctx.author.id)
             items = [{"title": r[1], "artist": r[2], "url": r[0], "duration": r[3]} for r in rows]
@@ -1169,10 +1203,17 @@ class MusicCog(commands.Cog):
             entries = parse_import_payload(file.filename, raw, max_tracks=max_q)
         except Exception as exc:
             return await self._send_v2(ctx, self._error_card(f"Could not parse file: `{exc}`"))
+        if not await self._check_request_channel(ctx):
+            return
+        ok_cd, rem = check_cooldown("import", ctx.author.id, 10.0)
+        if not ok_cd:
+            return await self._send_v2(ctx, self._error_card(f"Wait `{rem}s` before importing again."))
         if not entries:
             return await self._send_v2(ctx, self._error_card("No valid tracks found in that file."))
 
         player = get_player(self.bot, ctx.guild.id)
+        if player.is_actively_running() and not await self._require_control(ctx, player):
+            return
         await player.apply_guild_settings()
         await player.connect(ctx.author.voice.channel)
         tracks = [

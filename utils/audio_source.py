@@ -229,6 +229,15 @@ _LYRIC_REUPLOAD_CHANNELS = (
 _YDL_EXECUTOR = ThreadPoolExecutor(max_workers=3, thread_name_prefix="YTDLPWorker")
 _CACHE_HITS = 0
 _CACHE_MISSES = 0
+_EXTRACT_SEMS: dict[int, asyncio.Semaphore] = {}
+
+
+def _get_extract_sem() -> asyncio.Semaphore:
+    loop = asyncio.get_running_loop()
+    lid = id(loop)
+    if lid not in _EXTRACT_SEMS:
+        _EXTRACT_SEMS[lid] = asyncio.Semaphore(max(1, int(os.environ.get("MAX_CONCURRENT_RESOLVES", "4"))))
+    return _EXTRACT_SEMS[lid]
 _RADIO_SESSION: aiohttp.ClientSession | None = None
 
 
@@ -567,6 +576,9 @@ class AudioSourceManager:
             if playlist_limit > 0:
                 opts["noplaylist"] = False
                 opts["playlistend"] = playlist_limit
+            proxy = os.environ.get("YT_PROXY", "").strip()
+            if proxy:
+                opts["proxy"] = proxy
             cookie_path = _prepare_ram_cookies()
             if cookie_path:
                 opts["cookiefile"] = cookie_path
@@ -621,7 +633,8 @@ class AudioSourceManager:
                 print(f"[yt-dlp] Extraction warning for '{query}': {exc}", flush=True)
                 return None
 
-        return await loop.run_in_executor(_YDL_EXECUTOR, _extract)
+        async with _get_extract_sem():
+            return await loop.run_in_executor(_YDL_EXECUTOR, _extract)
 
     @staticmethod
     def _clean_artist_label(raw_artist: str) -> str:
@@ -1260,6 +1273,9 @@ class AudioSourceManager:
             "--print-json",
             target_url,
         ]
+        proxy = os.environ.get("YT_PROXY", "").strip()
+        if proxy:
+            cmd.extend(["--proxy", proxy])
         if cookie_path:
             cmd.extend(["--cookies", cookie_path])
 
