@@ -260,3 +260,15 @@ def test_is_bot_owner_enforcement():
     finally:
         up.BOT_OWNER_IDS.clear()
         up.BOT_OWNER_IDS.update(orig)
+
+
+def test_blocks_akustik_unless_requested():
+    from utils.audio_source import AudioSourceManager
+    entries = [
+        {"title": "Bengü - Saygımdan (Akustik)", "uploader": "Bengü", "duration": 230, "view_count": 50000000},
+        {"title": "Bengü - Saygımdan", "uploader": "Bengü", "duration": 245, "view_count": 40000000},
+    ]
+    w = AudioSourceManager._pick_official_entry(entries, "saygimdan")
+    assert w and "akustik" not in w["title"].lower()
+    w_req = AudioSourceManager._pick_official_entry(entries, "saygimdan akustik")
+    assert w_req and "akustik" in w_req["title"].lower()

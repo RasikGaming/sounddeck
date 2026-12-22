@@ -1,4 +1,7 @@
 # Changelog
+## v1.2.3 - 2026-12-22
+- Blocked unrequested Akustik/Acoustic/Acústico/Unplugged/Stripped/Lo-Fi/Live/Remix variants (including Turkish İ normalization), bumped MATCHER_VERSION=7, and expanded plain-text search pool to ytsearch8.
+
 ## v1.2.2 - 2026-12-22
 - Added SSRF URL filtering (is_safe_public_url) blocking IMDS/loopback/private/Tailscale URLs.
 - Added sliding per-user/per-guild cooldowns and MAX_CUSTOM_THEMES cap.

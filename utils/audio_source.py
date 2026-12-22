@@ -48,7 +48,7 @@ from uni_music_links import (
 )
 
 # Bump this integer whenever search/scoring rules change to auto-invalidate stale mappings!
-MATCHER_VERSION = 6
+MATCHER_VERSION = 7
 
 # ── Global IPv4 RAM DNS Cache (Bounded at 512 entries) ────────────────
 _ORIG_GETADDRINFO = socket.getaddrinfo
@@ -201,9 +201,11 @@ _ARTIST_NOISE_RE = re.compile(
 _SPINOFF_RE = re.compile(
     r"(?:\b|_)(?:"
     r"inst\.?|instrumental|karaoke|off\s*vocal|less\s*vocal|backing\s*track|"
+    r"acoustic|akustik|ac[uú]stico|acoustique|unplugged|stripped|"
+    r"lo-?fi|lofi|orchestral|symphonic|reprise|bootleg|mashup|phonk|"
     r"nightcore|slowed|reverb|8d(?:\s*audio)?|bass\s*boosted|sped\s*up|"
     r"fan\s*made|fanmade|reaction|ringtone|1\s*hour|10\s*hours?|acappella|acapella|"
-    r"piano\s*cover|guitar\s*cover|drum\s*cover|vocal\s*cover|cover\s*by|"
+    r"(?:piano|guitar|violin|drum|vocal|female|male|sad|chill)\s*(?:cover|version|ver\.?)|cover\s*by|"
     r"tiktok\s*version|looped|extended\s*mix|chipmunk|tutorial|lesson|chord|"
     r"un-?official|fan\s*video|fan\s*edit|fan\s*mv|concept\s*video|ai\s*cover|parody|tribute"
     r")(?:\b|_|\)|])",
@@ -470,7 +472,13 @@ def invalidate_cached_track(webpage_url: str = "", title: str = "", artist: str 
 
 
 def _prepare_ram_cookies() -> str | None:
-    if not os.path.isfile(_COOKIES_FILE):
+    if not os.path.isfile(_COOKIES_FILE) or os.path.getsize(_COOKIES_FILE) < 50:
+        return None
+    try:
+        with open(_COOKIES_FILE, "r", encoding="utf-8", errors="ignore") as f:
+            if "	" not in f.read(4096):
+                return None
+    except Exception:
         return None
     ram_cookie = os.path.join(_RAM_COOKIE_DIR, "active_cookies.txt")
     try:
@@ -478,6 +486,7 @@ def _prepare_ram_cookies() -> str | None:
         return ram_cookie
     except Exception:
         return _COOKIES_FILE
+
 
 
 def get_cache_stats() -> dict:
@@ -696,8 +705,15 @@ class AudioSourceManager:
 
     @staticmethod
     def _has_unwanted_spinoff(raw_title: str, user_text: str) -> bool:
-        raw_title_lower = (raw_title or "").lower()
-        user_lower = (user_text or "").lower()
+        raw_title_lower = (raw_title or "").lower().replace("\u0307", "")
+        user_lower = (user_text or "").lower().replace("\u0307", "")
+        if "live" not in user_lower and re.search(
+            r"[\(\[]\s*live\b|\blive\s+(?:at|from|in|session|performance|version|ver\.?|concert)\b",
+            raw_title_lower,
+        ):
+            return True
+        if "remix" not in user_lower and "rmx" not in user_lower and re.search(r"\b(?:remix|rmx)\b", raw_title_lower):
+            return True
         cand_spinoffs = {
             m.group(0).lower().strip("()[]_ ") for m in _SPINOFF_RE.finditer(raw_title_lower)
         }
@@ -734,8 +750,8 @@ class AudioSourceManager:
             score -= 3000.0
         if "remix" in raw_title_l and "remix" not in target_t_l:
             score -= 1500.0
-        if re.search(r"\b(?:live|acoustic|unplugged)\b", raw_title_l) and not re.search(
-            r"\b(?:live|acoustic|unplugged)\b", target_t_l
+        if re.search(r"\b(?:live|acoustic|akustik|ac[uú]stico|acoustique|unplugged|stripped)\b", raw_title_l) and not re.search(
+            r"\b(?:live|acoustic|akustik|ac[uú]stico|acoustique|unplugged|stripped)\b", target_t_l
         ):
             score -= 900.0
         if re.search(r"\bcover\b", raw_title_l) and "cover" not in target_t_l:
@@ -954,7 +970,7 @@ class AudioSourceManager:
             flat_q = (
                 search_str
                 if search_str.startswith(("ytsearch", "scsearch"))
-                else f"ytsearch6:{search_str}"
+                else f"ytsearch8:{search_str}"
             )
             flat_info = await self._extract_info(flat_q, flat=True, download=False)
             if flat_info and flat_info.get("entries"):
