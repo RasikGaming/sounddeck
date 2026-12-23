@@ -1,4 +1,8 @@
 # Changelog
+## v1.2.5 - 2026-12-23
+- Preserved `STUDIO QUEUE FINISHED` card for its 180s window when the bot leaves/drops VC (`on_voice_state_update`), preventing instant `<1s` card deletion before users can click `Auto`/`Replay`.
+- Replaced stale `self._last_activity` fallback with `now` when initializing `_idle_since`, guarded `_empty_channel_grace`'s `vc=None` branch with `always_on_247` + full `timeout_s`, and added `reason=` logging to `disconnect()`/`stop()` and `on_queue_finished`.
+
 ## v1.2.4 - 2026-12-23
 - Fixed self-cancellation bug in `MusicPlayer.disconnect()` and `LavalinkPlayer.disconnect()` where `_empty_channel_grace`, `_idle_check`, and `_sleep_task` cancelled `asyncio.current_task()`, causing 6-hour empty VC hangs and skipped cleanup.
 - Fixed orphaned `STUDIO QUEUE FINISHED` cards when `vc is None` in `_idle_check()`, added 15s missed-`VOICE_STATE_UPDATE` watchdog sweep (respecting `always_on_247` and `idle_timeout` from DB), added 5s HTTP timeouts on VC status clear / disconnect / message delete, and prevented zombie player creation in `on_voice_state_update` / `on_message`.

@@ -307,13 +307,13 @@ class LavalinkPlayer(MusicPlayer):
             return max(0.0, (vc.position or 0) / 1000.0)
         return super().get_position()
 
-    async def disconnect(self):
+    async def disconnect(self, reason: str = "unspecified"):
         cur_task = asyncio.current_task()
         if self._sleep_task and self._sleep_task is not cur_task and not self._sleep_task.done():
             self._sleep_task.cancel()
         self._sleep_task = None
         self._suppress_after = True
-        await super().disconnect()
+        await super().disconnect(reason=reason)
 
 
 def get_backend_player(bot, guild_id: int):

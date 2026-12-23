@@ -410,7 +410,7 @@ def test_smart_pause_rules_and_watchdog_sweep(monkeypatch):
             player.auto_paused = False
             resumes.append(True)
 
-        async def _disc():
+        async def _disc(*_a, **_k):
             disconnects.append(True)
 
         player.pause = _pause
@@ -490,3 +490,43 @@ def test_no_duplicate_cooldown_guards_in_music_cog():
     assert src.count('check_cooldown("refetch"') == 1
     assert src.count('check_cooldown("export"') == 1
     assert src.count('check_cooldown("import"') == 1
+
+
+def test_bot_vc_leave_preserves_queue_finished_card():
+    import asyncio, time, types
+    import cogs.music as music_mod
+    from utils.player import MusicPlayer
+
+    async def _run():
+        stops = []
+        guild = types.SimpleNamespace(id=55, voice_client=None)
+        bot_user = types.SimpleNamespace(id=999, bot=True, guild=guild)
+        chan = types.SimpleNamespace(id=77, guild=guild, edit=lambda **_k: asyncio.sleep(0))
+        bot = types.SimpleNamespace(user=bot_user, guilds=[guild], brand=None, get_guild=lambda _i: guild, _players={}, change_presence=lambda **_k: asyncio.sleep(0))
+        player = MusicPlayer(bot, 55)
+        bot._players[55] = player
+        player.current = None
+        player.controller_message = types.SimpleNamespace(id=1234)
+        player._last_activity = time.time() - 500
+        player._idle_since = None
+
+        async def fake_stop(*_a, **_k):
+            stops.append(True)
+
+        async def fake_idle():
+            await asyncio.sleep(10)
+
+        player.stop = fake_stop
+        player._idle_check = fake_idle
+        cog = music_mod.MusicCog(bot)
+        before_in = types.SimpleNamespace(channel=chan)
+        after_out = types.SimpleNamespace(channel=None)
+
+        await cog.on_voice_state_update(bot_user, before_in, after_out)
+        assert stops == []
+        assert player.controller_message is not None
+        assert player._idle_since is not None and (time.time() - player._idle_since) < 5.0
+        if player._idle_task and not player._idle_task.done():
+            player._idle_task.cancel()
+
+    asyncio.run(_run())

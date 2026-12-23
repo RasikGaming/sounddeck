@@ -463,7 +463,7 @@ class MusicCog(commands.Cog):
                 "Stopped playback, cleared the queue, and disconnected from voice.",
             ),
         )
-        await player.stop()
+        await player.stop(reason="cmd_stop")
 
     @commands.hybrid_command(name="pause")
     async def pause(self, ctx: commands.Context):
@@ -1132,7 +1132,7 @@ class MusicCog(commands.Cog):
                 for step in range(10, 0, -1):
                     await player.set_volume(start_vol * (step / 10.0))
                     await asyncio.sleep(1.0)
-                await player.stop()
+                await player.stop(reason="sleep_timer")
                 player.volume = start_vol
             except asyncio.CancelledError:
                 pass
@@ -1288,6 +1288,7 @@ class MusicCog(commands.Cog):
                 await player.controller_message.edit(view=layout, attachments=[bf])
             else:
                 await player.controller_message.edit(view=layout)
+            print(f"[ui] Guild {player.guild_id}: Queue Finished card rendered (msg={player.controller_message.id}).", flush=True)
         except discord.NotFound:
             player.controller_message = None
             player.controller_channel = None
@@ -1342,7 +1343,7 @@ class MusicCog(commands.Cog):
                             await self._update_controller(player._controller_ctx, player)
                     if not always_247 and (now - player._empty_since >= timeout_s):
                         print(f"[watchdog] Guild {gid}: empty VC for {timeout_s}s -> disconnecting.", flush=True)
-                        await player.disconnect()
+                        await player.disconnect(reason="watchdog_empty_vc")
                         continue
                 else:
                     player._empty_since = None
@@ -1356,10 +1357,10 @@ class MusicCog(commands.Cog):
                     and not player._starting_playback
                 ):
                     if player._idle_since is None:
-                        player._idle_since = player._last_activity or now
+                        player._idle_since = now
                     if now - player._idle_since >= timeout_s:
                         print(f"[watchdog] Guild {gid}: idle/Queue Finished for {timeout_s}s -> disconnecting.", flush=True)
-                        await player.disconnect()
+                        await player.disconnect(reason="watchdog_idle_qf")
                         continue
             else:
                 player._empty_since = None
@@ -1368,14 +1369,14 @@ class MusicCog(commands.Cog):
                         player._orphaned_since = now
                     elif now - player._orphaned_since >= 30:
                         print(f"[watchdog] Guild {gid}: orphaned active track (vc=None >30s) -> cleaning up.", flush=True)
-                        await player.disconnect()
+                        await player.disconnect(reason="watchdog_orphan_active")
                         continue
                 elif player.current is None and player.controller_message is not None:
                     if player._idle_since is None:
-                        player._idle_since = player._last_activity or now
+                        player._idle_since = now
                     if not always_247 and (now - player._idle_since >= timeout_s):
                         print(f"[watchdog] Guild {gid}: orphan Queue Finished card (vc=None) -> deleting.", flush=True)
-                        await player.disconnect()
+                        await player.disconnect(reason="watchdog_orphan_qf")
                         continue
                 else:
                     player._orphaned_since = None
@@ -1437,7 +1438,19 @@ class MusicCog(commands.Cog):
                     pass
                 player = getattr(self.bot, "_players", {}).get(before.channel.guild.id)
                 if player:
-                    await player.stop()
+                    if player.current is None and player.controller_message is not None:
+                        print(f"[voice] Guild {before.channel.guild.id}: bot left VC on Queue Finished -> keeping card until idle timeout.", flush=True)
+                        timer = player.empty_channel_timer
+                        if timer and timer is not asyncio.current_task() and not timer.done():
+                            timer.cancel()
+                        player.empty_channel_timer = None
+                        player._empty_since = None
+                        if player._idle_since is None:
+                            player._idle_since = time.time()
+                        if player._idle_task is None or player._idle_task.done():
+                            player._idle_task = asyncio.create_task(player._idle_check())
+                    else:
+                        await player.stop(reason="bot_vc_left")
             elif before.channel is not None and after.channel is not None and before.channel.id != after.channel.id:
                 try:
                     await asyncio.wait_for(before.channel.edit(status=None), timeout=5.0)
@@ -1527,9 +1540,17 @@ class MusicCog(commands.Cog):
                     always_247 = bool(getattr(player, "always_on_247", False))
                 if len(humans) == 0 and not always_247:
                     print(f"[timer] Guild {player.guild_id}: empty VC grace ({timeout_s}s) expired -> disconnecting.", flush=True)
-                    await player.disconnect()
+                    await player.disconnect(reason="empty_vc_grace")
             elif vc is None and player.controller_message is not None and player.current is None:
-                await player.disconnect()
+                try:
+                    gs = await db.get_guild_settings(player.guild_id)
+                    always_247 = bool(gs.get("always_on_247", False))
+                except Exception:
+                    always_247 = bool(getattr(player, "always_on_247", False))
+                idle_ref = player._idle_since if player._idle_since is not None else time.time()
+                if not always_247 and (time.time() - idle_ref >= timeout_s):
+                    print(f"[timer] Guild {player.guild_id}: empty VC grace (vc=None, idle>={timeout_s}s) -> deleting QF card.", flush=True)
+                    await player.disconnect(reason="empty_vc_grace_vc_none")
         except asyncio.CancelledError:
             pass
         finally:

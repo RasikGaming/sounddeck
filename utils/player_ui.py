@@ -342,7 +342,7 @@ class StudioPlayerLayout(AudioDeckView):
             await p.skip()
         elif action == "stop":
             await interaction.response.defer()
-            await p.stop()
+            await p.stop(reason="btn_stop")
         elif action == "like":
             tr = p.current
             if not tr:
@@ -462,7 +462,7 @@ class QueueFinishedLayout(QueueFinishedCard):
             self._disabled = True
             self.rebuild()
             await interaction.response.edit_message(view=self)
-            await self.player.stop()
+            await self.player.stop(reason="btn_leave")
             return
         if action == "autoplay":
             self._disabled = True

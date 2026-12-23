@@ -378,12 +378,19 @@ class MusicPlayer:
         except asyncio.CancelledError:
             pass
 
-    async def disconnect(self):
+    async def disconnect(self, reason: str = "unspecified"):
         if getattr(self, "_disconnecting", False):
             return
         self._disconnecting = True
         cur_task = asyncio.current_task()
         try:
+            vc_dbg = self._get_voice_client()
+            print(
+                f"[disconnect] Guild {self.guild_id}: reason={reason} "
+                f"had_vc={vc_dbg is not None} had_msg={self.controller_message is not None} "
+                f"has_current={self.current is not None}",
+                flush=True,
+            )
             self._cancel_progress_task()
             self._cancel_prefetch_task()
             if (
@@ -959,8 +966,8 @@ class MusicPlayer:
             asyncio.create_task(self._push_vc_status_reliably(self.current, paused=False))
             asyncio.create_task(self._sync_global_presence())
 
-    async def stop(self):
-        await self.disconnect()
+    async def stop(self, reason: str = "stop"):
+        await self.disconnect(reason=reason)
 
     async def set_volume(self, volume: float):
         self._volume = max(0.0, min(volume, 2.5))
@@ -1001,7 +1008,7 @@ class MusicPlayer:
                     self._idle_since = None
                 elif self.current is None and not self.is_paused and not self.queue:
                     if self._idle_since is None:
-                        self._idle_since = self._last_activity or now
+                        self._idle_since = now
 
                 if vc is not None and getattr(vc, "channel", None) is not None:
                     self._orphaned_since = None
@@ -1011,7 +1018,7 @@ class MusicPlayer:
                             self._empty_since = now
                         if not getattr(self, "always_on_247", False) and (now - self._empty_since >= timeout_s):
                             print(f"[timer] Guild {self.guild_id}: empty VC for {timeout_s}s -> disconnecting.", flush=True)
-                            await self.disconnect()
+                            await self.disconnect(reason="idle_check_empty_vc")
                             return
                     else:
                         self._empty_since = None
@@ -1030,7 +1037,7 @@ class MusicPlayer:
                     and (now - self._idle_since >= timeout_s)
                 ):
                     print(f"[timer] Guild {self.guild_id}: idle/Queue Finished for {timeout_s}s -> cleaning up.", flush=True)
-                    await self.disconnect()
+                    await self.disconnect(reason="idle_check_qf_timeout")
                     return
         except asyncio.CancelledError:
             pass
