@@ -219,33 +219,6 @@ def test_dockerfile_uses_non_root_user():
     assert "USER sounddeck" in df
 
 
-def test_ssrf_url_filter():
-    from utils.permissions import is_safe_public_url
-    assert is_safe_public_url("blinding lights")[0] is True
-    assert is_safe_public_url("https://open.spotify.com/track/123")[0] is True
-    assert is_safe_public_url("http://169.254.169.254/latest/meta-data/")[0] is False
-    assert is_safe_public_url("http://127.0.0.1:2333/version")[0] is False
-    assert is_safe_public_url("http://100.115.194.103:8080/")[0] is False
-    assert is_safe_public_url("file:///etc/passwd")[0] is False
-
-
-def test_sliding_cooldown():
-    from utils.permissions import check_cooldown
-    assert check_cooldown("unit_test_bucket", 42, 10.0)[0] is True
-    allowed, retry = check_cooldown("unit_test_bucket", 42, 10.0)
-    assert allowed is False and retry > 0
-
-
-def test_import_strips_ssrf_urls():
-    from utils.permissions import parse_import_payload
-    bad = b"#EXTM3U\nhttp://169.254.169.254/latest\nhttps://www.youtube.com/watch?v=abc\n"
-    rows = parse_import_payload("test.m3u8", bad)
-    assert len(rows) == 1 and rows[0]["url"] == "https://www.youtube.com/watch?v=abc"
-
-
-def test_dockerfile_uses_non_root_user():
-    assert "USER sounddeck" in open("Dockerfile", "r", encoding="utf-8").read()
-
 
 def test_is_bot_owner_enforcement():
     import asyncio, types
@@ -272,3 +245,248 @@ def test_blocks_akustik_unless_requested():
     assert w and "akustik" not in w["title"].lower()
     w_req = AudioSourceManager._pick_official_entry(entries, "saygimdan akustik")
     assert w_req and "akustik" in w_req["title"].lower()
+
+
+def test_empty_channel_grace_does_not_self_cancel(monkeypatch):
+    import asyncio, types
+    import cogs.music as music_mod
+    from utils.player import MusicPlayer
+
+    events = []
+    class FakeChan:
+        id = 100
+        members = []
+        async def edit(self, status=None):
+            await asyncio.sleep(0)
+            events.append(("status", status))
+
+    class FakeVC:
+        channel = FakeChan()
+        async def disconnect(self, force=False):
+            await asyncio.sleep(0)
+            events.append(("vc_disconnect", force))
+
+    class FakeMsg:
+        channel = types.SimpleNamespace(id=200)
+        async def delete(self):
+            await asyncio.sleep(0)
+            events.append(("msg_delete", True))
+
+    async def fake_gs(_gid):
+        return {"always_on_247": False, "idle_timeout": 30}
+
+    orig_sleep = asyncio.sleep
+    async def fast_sleep(_sec):
+        await orig_sleep(0)
+
+    monkeypatch.setattr(music_mod.db, "get_guild_settings", fake_gs)
+    monkeypatch.setattr(music_mod.asyncio, "sleep", fast_sleep)
+
+    async def _run():
+        vc = FakeVC()
+        bot = types.SimpleNamespace(brand=None, get_guild=lambda _i: None, _players={}, change_presence=lambda **_k: asyncio.sleep(0))
+        player = MusicPlayer(bot, 1)
+        bot._players[1] = player
+        player._get_voice_client = lambda: vc
+        player.controller_message = FakeMsg()
+        player.controller_channel = 200
+        cog = music_mod.MusicCog(bot)
+        task = asyncio.create_task(cog._empty_channel_grace(player, vc.channel))
+        player.empty_channel_timer = task
+        await task
+        assert not task.cancelled()
+        assert ("status", None) in events
+        assert ("vc_disconnect", True) in events
+        assert ("msg_delete", True) in events
+        assert player.controller_message is None
+        assert player.empty_channel_timer is None
+
+    asyncio.run(_run())
+
+
+def test_idle_check_does_not_self_cancel_and_cleans_vc_none(monkeypatch):
+    import asyncio, time, types
+    import utils.player as player_mod
+
+    events = []
+    class FakeMsg:
+        async def delete(self):
+            await asyncio.sleep(0)
+            events.append("msg_deleted")
+
+    async def fake_gs(_gid):
+        return {"always_on_247": False, "idle_timeout": 30}
+
+    orig_sleep = asyncio.sleep
+    async def fast_sleep(_sec):
+        await orig_sleep(0)
+
+    monkeypatch.setattr(player_mod.db, "get_guild_settings", fake_gs)
+    monkeypatch.setattr(player_mod.asyncio, "sleep", fast_sleep)
+
+    async def _run():
+        presence_calls = []
+        async def fake_presence(**_k):
+            await asyncio.sleep(0)
+            presence_calls.append(True)
+
+        bot = types.SimpleNamespace(brand=None, get_guild=lambda _i: None, _players={}, change_presence=fake_presence)
+        player = player_mod.MusicPlayer(bot, 9)
+        bot._players[9] = player
+        player._get_voice_client = lambda: None
+        player.controller_message = FakeMsg()
+        player._last_activity = time.time() - 200
+        player._idle_since = player._last_activity
+        task = asyncio.create_task(player._idle_check())
+        player._idle_task = task
+        await task
+        assert not task.cancelled()
+        assert events == ["msg_deleted"]
+        assert presence_calls == [True]
+        assert player.controller_message is None
+
+    asyncio.run(_run())
+
+
+def test_lavalink_sleep_task_does_not_self_cancel():
+    import asyncio, types
+    from utils.lavalink_player import LavalinkPlayer
+
+    events = []
+    async def _run():
+        async def fake_presence(**_k):
+            await asyncio.sleep(0)
+            events.append("presence")
+        bot = types.SimpleNamespace(brand=None, get_guild=lambda _i: None, _players={}, change_presence=fake_presence)
+        lp = LavalinkPlayer(bot, 7)
+        async def _sleep_trigger():
+            await lp.disconnect()
+        t = asyncio.create_task(_sleep_trigger())
+        lp._sleep_task = t
+        await t
+        assert not t.cancelled()
+        assert events == ["presence"]
+        assert lp._sleep_task is None
+
+    asyncio.run(_run())
+
+
+def test_smart_pause_rules_and_watchdog_sweep(monkeypatch):
+    import asyncio, time, types
+    import cogs.music as music_mod
+    from utils.player import MusicPlayer
+
+    async def fake_gs_off(_gid):
+        return {"always_on_247": False, "idle_timeout": 180}
+
+    async def fake_gs_247(_gid):
+        return {"always_on_247": True, "idle_timeout": 180}
+
+    monkeypatch.setattr(music_mod.db, "get_guild_settings", fake_gs_off)
+
+    async def _run():
+        pauses, resumes, disconnects = [], [], []
+        guild = types.SimpleNamespace(id=1, voice_client=None)
+        requester = types.SimpleNamespace(id=10, bot=False, guild=guild)
+        other = types.SimpleNamespace(id=20, bot=False, guild=guild)
+        bot_user = types.SimpleNamespace(id=999, bot=True, guild=guild)
+        chan = types.SimpleNamespace(id=50, members=[bot_user, requester, other], edit=lambda **_k: asyncio.sleep(0))
+        vc = types.SimpleNamespace(channel=chan, disconnect=lambda **_k: asyncio.sleep(0))
+        guild.voice_client = vc
+        bot = types.SimpleNamespace(user=bot_user, guilds=[guild], brand=None, get_guild=lambda _i: guild, _players={}, change_presence=lambda **_k: asyncio.sleep(0))
+        player = MusicPlayer(bot, 1)
+        bot._players[1] = player
+        player.current = types.SimpleNamespace(requester=requester)
+        player._get_voice_client = lambda: vc
+
+        async def _pause(auto=False, allowed_users=None):
+            player.is_paused = True
+            player.auto_paused = auto
+            player._auto_pause_user_ids = set(allowed_users or ())
+            pauses.append((auto, set(allowed_users or ())))
+
+        async def _resume():
+            player.is_paused = False
+            player.auto_paused = False
+            resumes.append(True)
+
+        async def _disc():
+            disconnects.append(True)
+
+        player.pause = _pause
+        player.resume = _resume
+        player.disconnect = _disc
+
+        cog = music_mod.MusicCog(bot)
+        before_in = types.SimpleNamespace(channel=chan)
+        after_out = types.SimpleNamespace(channel=None)
+
+        # 1. Multi-human VC: requester leaves, other remains -> MUST NOT pause
+        chan.members = [bot_user, other]
+        await cog.on_voice_state_update(requester, before_in, after_out)
+        assert pauses == []
+
+        # 2. Alone listener leaves -> auto-pause + allowed={leaving, requester} + timer armed
+        chan.members = [bot_user]
+        await cog.on_voice_state_update(other, before_in, after_out)
+        assert len(pauses) == 1 and pauses[0] == (True, {10, 20})
+        assert player.empty_channel_timer is not None
+
+        # 3. Different user joins -> cancels timer, stays paused
+        stranger = types.SimpleNamespace(id=30, bot=False, guild=guild)
+        chan.members = [bot_user, stranger]
+        await cog.on_voice_state_update(stranger, after_out, before_in)
+        assert player.empty_channel_timer is None and player.is_paused is True and resumes == []
+
+        # 4. Original requester rejoins -> auto-resumes immediately
+        chan.members = [bot_user, stranger, requester]
+        await cog.on_voice_state_update(requester, after_out, before_in)
+        assert len(resumes) == 1 and player.is_paused is False
+
+        # 5. Manual pause + join -> stays paused
+        player.is_paused = True
+        player.auto_paused = False
+        await cog.on_voice_state_update(other, after_out, before_in)
+        assert len(resumes) == 1 and player.is_paused is True
+
+        # 6. Dropped VOICE_STATE_UPDATE: watchdog auto-pauses & disconnects after 180s
+        player.is_paused = False
+        player.current = types.SimpleNamespace(requester=requester)
+        chan.members = [bot_user]
+        player._empty_since = time.time() - 185
+        await cog._sweep_voice_and_players()
+        assert len(pauses) == 2 and disconnects == [True]
+
+        # 7. always_on_247=True -> watchdog MUST NOT disconnect empty VC
+        monkeypatch.setattr(music_mod.db, "get_guild_settings", fake_gs_247)
+        player._empty_since = time.time() - 500
+        await cog._sweep_voice_and_players()
+        assert disconnects == [True]
+
+    asyncio.run(_run())
+
+
+def test_queue_finished_mobile_buttons_compact():
+    import types
+    import discord
+    from utils.config import BotBrandConfig
+    from utils.player_ui import QueueFinishedLayout
+
+    brand = BotBrandConfig(1)
+    bot = types.SimpleNamespace(brand=brand, get_guild=lambda _i: None, _players={})
+    player = types.SimpleNamespace(guild_id=1, history=[], guild_accent_hex="", guild_accent_color=None, brand=brand, bot=bot)
+    cog = types.SimpleNamespace(brand=brand, bot=bot)
+    qf = QueueFinishedLayout(cog, player, None)
+    for item in qf.children:
+        for sub in (getattr(item, "children", None) or []):
+            if isinstance(sub, discord.ui.ActionRow):
+                for btn in sub.children:
+                    if isinstance(btn, discord.ui.Button) and btn.emoji is not None:
+                        assert (btn.label or "").strip().lower() not in ("logs", "leave", "disconnect", "exit")
+
+
+def test_no_duplicate_cooldown_guards_in_music_cog():
+    src = open("cogs/music.py", "r", encoding="utf-8").read()
+    assert src.count('check_cooldown("refetch"') == 1
+    assert src.count('check_cooldown("export"') == 1
+    assert src.count('check_cooldown("import"') == 1

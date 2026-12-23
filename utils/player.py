@@ -54,6 +54,11 @@ class MusicPlayer:
         self._defaults_applied: bool = False
         self._anim_tick = 0
 
+        self._idle_timeout: int = IDLE_TIMEOUT_SECONDS
+        self._empty_since: float | None = None
+        self._idle_since: float | None = None
+        self._orphaned_since: float | None = None
+        self._disconnecting: bool = False
         self._idle_task: asyncio.Task | None = None
         self._progress_task: asyncio.Task | None = None
         self._prefetch_task: asyncio.Task | None = None
@@ -144,6 +149,7 @@ class MusicPlayer:
         self.guild_emojis = {}
         self.always_on_247 = bool(gs.get("always_on_247", False))
         self.sponsorblock_enabled = bool(gs.get("sponsorblock", True))
+        self._idle_timeout = max(30, int(gs.get("idle_timeout") or IDLE_TIMEOUT_SECONDS))
         if force or not self._defaults_applied:
             self._volume = max(0.0, min(float(gs.get("default_volume", 100)) / 100.0, 2.5))
             d_dsp = gs.get("default_dsp", "studio")
@@ -181,6 +187,9 @@ class MusicPlayer:
                 break
             await asyncio.sleep(0.1)
         await asyncio.sleep(0.4)
+        self._empty_since = None
+        self._idle_since = None
+        self._orphaned_since = None
         self._last_activity = time.time()
 
     async def move_to(self, new_channel: discord.VoiceChannel) -> str:
@@ -188,9 +197,12 @@ class MusicPlayer:
         vc = self._get_voice_client()
         old_channel = vc.channel if (vc and getattr(vc, "channel", None)) else None
 
-        if self.empty_channel_timer and not self.empty_channel_timer.done():
+        cur_task = asyncio.current_task()
+        if self.empty_channel_timer and self.empty_channel_timer is not cur_task and not self.empty_channel_timer.done():
             self.empty_channel_timer.cancel()
-            self.empty_channel_timer = None
+        self.empty_channel_timer = None
+        self._empty_since = None
+        self._orphaned_since = None
 
         if vc is not None and not vc.is_connected():
             try:
@@ -236,13 +248,14 @@ class MusicPlayer:
 
     async def _cleanup_controller(self):
         self._cancel_progress_task()
-        if self.controller_message:
-            try:
-                await self.controller_message.delete()
-            except discord.HTTPException:
-                pass
-            self.controller_message = None
+        msg = self.controller_message
+        self.controller_message = None
         self.controller_channel = None
+        if msg is not None:
+            try:
+                await asyncio.wait_for(msg.delete(), timeout=5.0)
+            except (discord.HTTPException, asyncio.TimeoutError):
+                pass
 
     async def _sync_global_presence(self):
         active_track = None
@@ -366,43 +379,70 @@ class MusicPlayer:
             pass
 
     async def disconnect(self):
-        self._cancel_progress_task()
-        self._cancel_prefetch_task()
-        if self.empty_channel_timer and not self.empty_channel_timer.done():
-            self.empty_channel_timer.cancel()
+        if getattr(self, "_disconnecting", False):
+            return
+        self._disconnecting = True
+        cur_task = asyncio.current_task()
+        try:
+            self._cancel_progress_task()
+            self._cancel_prefetch_task()
+            if (
+                self.empty_channel_timer
+                and self.empty_channel_timer is not cur_task
+                and not self.empty_channel_timer.done()
+            ):
+                self.empty_channel_timer.cancel()
             self.empty_channel_timer = None
-        self._skipping = True
-        vc = self._get_voice_client()
-        if vc:
-            try:
-                if vc.channel:
-                    await vc.channel.edit(status=None)
-            except Exception:
-                pass
-            try:
-                await vc.disconnect()
-            except Exception:
-                pass
-        await self._cleanup_controller()
-        self.queue.clear()
-        self.current = None
-        self.is_paused = False
-        self.auto_paused = False
-        self._auto_pause_user_ids = set()
-        self._starting_playback = False
-        self._restarting = False
-        self._suppress_after = False
-        self._seeked_while_paused = False
-        self._retry_count = 0
-        self.autoplay = False
-        self.elapsed_offset = 0.0
-        self.start_time = None
-        self.pause_time = None
-        self.pause_timestamp = None
-        self._cancel_idle_task()
-        await self._sync_global_presence()
-        if os.environ.get("BOT_MODE", "single").strip().lower() == "public":
-            getattr(self.bot, "_players", {}).pop(self.guild_id, None)
+            sleep_t = getattr(self, "_sleep_task", None)
+            if sleep_t and sleep_t is not cur_task and not sleep_t.done():
+                sleep_t.cancel()
+            self._sleep_task = None
+            self._skipping = True
+            vc = self._get_voice_client()
+            if vc:
+                chan = getattr(vc, "channel", None)
+                if chan is not None:
+                    try:
+                        await asyncio.wait_for(chan.edit(status=None), timeout=5.0)
+                    except Exception:
+                        pass
+                try:
+                    await asyncio.wait_for(vc.disconnect(force=True), timeout=5.0)
+                except TypeError:
+                    try:
+                        await asyncio.wait_for(vc.disconnect(), timeout=5.0)
+                    except Exception:
+                        pass
+                except Exception:
+                    pass
+            await self._cleanup_controller()
+            self.queue.clear()
+            self.current = None
+            self.is_paused = False
+            self.auto_paused = False
+            self._auto_pause_user_ids = set()
+            self._starting_playback = False
+            self._restarting = False
+            self._suppress_after = False
+            self._seeked_while_paused = False
+            self._retry_count = 0
+            self.autoplay = False
+            self.elapsed_offset = 0.0
+            self.start_time = None
+            self.pause_time = None
+            self.pause_timestamp = None
+            self._empty_since = None
+            self._idle_since = None
+            self._orphaned_since = None
+            if self._idle_task is not cur_task:
+                self._cancel_idle_task()
+            else:
+                self._idle_task = None
+            await self._sync_global_presence()
+            if os.environ.get("BOT_MODE", "single").strip().lower() == "public":
+                getattr(self.bot, "_players", {}).pop(self.guild_id, None)
+        finally:
+            self._disconnecting = False
 
     async def add_track(self, track: Track):
         self.queue.append(track)
@@ -453,7 +493,7 @@ class MusicPlayer:
         self._cancel_progress_task()
         self._cancel_prefetch_task()
 
-        if finished and self.autoplay:
+        if finished and self.autoplay and self._get_voice_client() is not None:
             recent_urls = {t.webpage_url for t in self.history if t.webpage_url}
             if finished.webpage_url:
                 recent_urls.add(finished.webpage_url)
@@ -527,10 +567,11 @@ class MusicPlayer:
         self.current = None
         self.autoplay = False
         self._last_activity = time.time()
+        self._idle_since = self._last_activity
         vc = self._get_voice_client()
         if vc and getattr(vc, "channel", None):
             try:
-                await vc.channel.edit(status=None)
+                await asyncio.wait_for(vc.channel.edit(status=None), timeout=5.0)
             except Exception:
                 pass
         await self._sync_global_presence()
@@ -753,6 +794,8 @@ class MusicPlayer:
                 return False
 
             self._last_activity = time.time()
+            self._idle_since = None
+            self._orphaned_since = None
             self.start_time = time.time()
             self._cancel_idle_task()
             self._start_progress_task()
@@ -939,20 +982,58 @@ class MusicPlayer:
         return self.current
 
     async def _idle_check(self):
-        while True:
-            vc = self._get_voice_client()
-            if vc is None:
-                return
-            if getattr(vc, "channel", None):
-                humans = [m for m in vc.channel.members if not m.bot]
-                if len(humans) == 0 and not getattr(self, "always_on_247", False):
+        try:
+            while True:
+                await asyncio.sleep(2)
+                if getattr(self, "_disconnecting", False):
+                    return
+                try:
+                    gs = await db.get_guild_settings(self.guild_id)
+                    self.always_on_247 = bool(gs.get("always_on_247", self.always_on_247))
+                    timeout_s = max(30, int(gs.get("idle_timeout") or self._idle_timeout or IDLE_TIMEOUT_SECONDS))
+                except Exception:
+                    timeout_s = max(30, int(self._idle_timeout or IDLE_TIMEOUT_SECONDS))
+
+                now = time.time()
+                vc = self._get_voice_client()
+
+                if self.is_playing() or self._starting_playback:
+                    self._idle_since = None
+                elif self.current is None and not self.is_paused and not self.queue:
+                    if self._idle_since is None:
+                        self._idle_since = self._last_activity or now
+
+                if vc is not None and getattr(vc, "channel", None) is not None:
+                    self._orphaned_since = None
+                    humans = [m for m in vc.channel.members if not m.bot]
+                    if len(humans) == 0:
+                        if self._empty_since is None:
+                            self._empty_since = now
+                        if not getattr(self, "always_on_247", False) and (now - self._empty_since >= timeout_s):
+                            print(f"[timer] Guild {self.guild_id}: empty VC for {timeout_s}s -> disconnecting.", flush=True)
+                            await self.disconnect()
+                            return
+                    else:
+                        self._empty_since = None
+                else:
+                    if self.controller_message is None and self.current is None:
+                        return
+
+                if (
+                    not getattr(self, "always_on_247", False)
+                    and not self.is_playing()
+                    and not self.is_paused
+                    and not self._starting_playback
+                    and self.current is None
+                    and not self.queue
+                    and self._idle_since is not None
+                    and (now - self._idle_since >= timeout_s)
+                ):
+                    print(f"[timer] Guild {self.guild_id}: idle/Queue Finished for {timeout_s}s -> cleaning up.", flush=True)
                     await self.disconnect()
                     return
-            if not getattr(self, "always_on_247", False) and not self.is_playing() and not self.is_paused and not self._starting_playback and self.current is None:
-                if time.time() - self._last_activity >= IDLE_TIMEOUT_SECONDS:
-                    await self.disconnect()
-                    return
-            await asyncio.sleep(2)
+        except asyncio.CancelledError:
+            pass
 
     def _cancel_idle_task(self):
         if self._idle_task and not self._idle_task.done():

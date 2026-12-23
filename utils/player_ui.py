@@ -402,10 +402,23 @@ class QueueFinishedLayout(QueueFinishedCard):
             assets_dir=_ASSETS_DIR,
             disabled=False,
         )
+        self._compact_mobile_buttons()
 
     @property
     def brand(self):
         return self.cog.brand
+
+    def _compact_mobile_buttons(self):
+        """Keep Auto/Replay/Logs/Leave on one mobile row by making Logs & Leave icon-only when emojis exist."""
+        for item in self.children:
+            for sub in (getattr(item, "children", None) or []):
+                if isinstance(sub, ui.ActionRow):
+                    btns = [c for c in sub.children if isinstance(c, ui.Button)]
+                    if len(btns) >= 4:
+                        for btn in btns:
+                            lbl = (btn.label or "").strip().lower()
+                            if lbl in ("logs", "leave", "disconnect", "exit") and btn.emoji is not None:
+                                btn.label = None
 
     def rebuild(self):
         last = self.player.history[-1] if self.player.history else None
@@ -423,6 +436,7 @@ class QueueFinishedLayout(QueueFinishedCard):
         self.clear_items()
         for ch in tmp.children:
             self.add_item(ch)
+        self._compact_mobile_buttons()
 
     async def _ensure_voice(self, interaction: discord.Interaction) -> bool:
         vc = self.player._get_voice_client()

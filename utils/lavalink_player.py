@@ -74,6 +74,9 @@ class LavalinkPlayer(MusicPlayer):
         await self.apply_guild_settings()
         await vc.set_volume(int(round(self._volume * 100)))
         await self.sync_sponsorblock(vc, self.sponsorblock_enabled)
+        self._empty_since = None
+        self._idle_since = None
+        self._orphaned_since = None
         self._last_activity = time.time()
 
     async def move_to(self, new_channel: discord.VoiceChannel) -> str:
@@ -95,6 +98,8 @@ class LavalinkPlayer(MusicPlayer):
                     pass
             await vc.move_to(new_channel)
             action = "moved"
+        self._empty_since = None
+        self._orphaned_since = None
         self._last_activity = time.time()
         if self.current:
             if self.is_paused and getattr(self, "auto_paused", False):
@@ -218,6 +223,8 @@ class LavalinkPlayer(MusicPlayer):
             if log_play and self.elapsed_offset == 0.0:
                 self._schedule_track_log(track)
             self._last_activity = time.time()
+            self._idle_since = None
+            self._orphaned_since = None
             self.start_time = time.time()
             self._cancel_idle_task()
             self._start_progress_task()
@@ -301,13 +308,12 @@ class LavalinkPlayer(MusicPlayer):
         return super().get_position()
 
     async def disconnect(self):
-        if self._sleep_task and not self._sleep_task.done():
+        cur_task = asyncio.current_task()
+        if self._sleep_task and self._sleep_task is not cur_task and not self._sleep_task.done():
             self._sleep_task.cancel()
+        self._sleep_task = None
         self._suppress_after = True
         await super().disconnect()
-        # Evict idle player objects in public mode to prevent multi-guild RAM creep
-        if os.environ.get("BOT_MODE", "single").strip().lower() == "public":
-            getattr(self.bot, "_players", {}).pop(self.guild_id, None)
 
 
 def get_backend_player(bot, guild_id: int):

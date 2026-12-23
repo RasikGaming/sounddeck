@@ -15,7 +15,7 @@ from discord.ext import commands
 from utils.config import get_guild_color, get_guild_themed_icon
 from utils.database import db
 from utils.permissions import check_control_access, check_cooldown, is_safe_public_url, parse_import_payload
-from utils.player import MusicPlayer
+from utils.player import IDLE_TIMEOUT_SECONDS, MusicPlayer
 from utils.lavalink_player import get_backend_player as get_player
 from utils.audio_source import Track, DSP_PRESETS, get_dsp_info, invalidate_cached_track, is_suspicious_artist_or_title
 from utils.player_ui import (
@@ -36,6 +36,16 @@ class MusicCog(commands.Cog):
 
     def __init__(self, bot):
         self.bot = bot
+        self._watchdog_task: asyncio.Task | None = None
+        self._orphan_vc_since: dict[int, float] = {}
+
+    async def cog_load(self):
+        self._watchdog_task = asyncio.create_task(self._voice_watchdog_loop())
+
+    async def cog_unload(self):
+        if self._watchdog_task and not self._watchdog_task.done():
+            self._watchdog_task.cancel()
+        self._watchdog_task = None
 
     @property
     def brand(self):
@@ -138,7 +148,7 @@ class MusicCog(commands.Cog):
             return
         layout = await self._build_control_layout(player, player._controller_ctx)
         try:
-            await player.controller_message.edit(view=layout, attachments=[bf]) if (bf := build_banner_file(self.brand, player, player.is_paused)) and isinstance(layout, QueueFinishedLayout) else await player.controller_message.edit(view=layout)
+            await player.controller_message.edit(view=layout)
         except discord.NotFound:
             player.controller_message = None
         except discord.HTTPException:
@@ -253,6 +263,7 @@ class MusicCog(commands.Cog):
             was_active = player.is_actively_running()
             player.enqueue_many(tracks)
             if not was_active:
+                player._swap_banner_next = True
                 player.current = None
                 await player.play_next()
                 desc = f"Loaded **{len(tracks)}** tracks into the studio queue and started playback."
@@ -278,6 +289,7 @@ class MusicCog(commands.Cog):
             await player.add_track(tracks[0])
 
             if not was_playing:
+                player._swap_banner_next = True
                 player.start_time = time.time()
             await self._update_controller(ctx, player)
 
@@ -363,8 +375,6 @@ class MusicCog(commands.Cog):
             )
             return
 
-        if not await self._require_control(ctx, player):
-            return
         if not await self._require_control(ctx, player):
             return
         key = preset.strip().lower()
@@ -623,11 +633,6 @@ class MusicCog(commands.Cog):
         ok_cd, rem = check_cooldown("refetch", ctx.author.id, 5.0)
         if not ok_cd:
             return await self._send_v2(ctx, self._error_card(f"Wait `{rem}s` before refetching again."))
-        if not await self._require_control(ctx, player):
-            return
-        ok_cd, rem = check_cooldown("refetch", ctx.author.id, 5.0)
-        if not ok_cd:
-            return await self._send_v2(ctx, self._error_card(f"Wait `{rem}s` before refetching again."))
         old = player.current
         pos = player.get_position()
         invalidate_cached_track(old.webpage_url, old.title, old.artist)
@@ -839,8 +844,6 @@ class MusicCog(commands.Cog):
         """Play a random song from your Liked Songs."""
         await ctx.defer(ephemeral=True)
         b = self.brand
-        if not await self._check_request_channel(ctx):
-            return
         if not await self._check_request_channel(ctx):
             return
         row = await db.get_random_liked(ctx.author.id)
@@ -1153,9 +1156,6 @@ class MusicCog(commands.Cog):
         ok_cd, rem = check_cooldown("export", ctx.author.id, 5.0)
         if not ok_cd:
             return await self._send_v2(ctx, self._error_card(f"Wait `{rem}s` before exporting again."))
-        ok_cd, rem = check_cooldown("export", ctx.author.id, 5.0)
-        if not ok_cd:
-            return await self._send_v2(ctx, self._error_card(f"Wait `{rem}s` before exporting again."))
         if source == "liked":
             rows = await db.get_liked_songs(ctx.author.id)
             items = [{"title": r[1], "artist": r[2], "url": r[0], "duration": r[3]} for r in rows]
@@ -1220,11 +1220,6 @@ class MusicCog(commands.Cog):
         ok_cd, rem = check_cooldown("import", ctx.author.id, 10.0)
         if not ok_cd:
             return await self._send_v2(ctx, self._error_card(f"Wait `{rem}s` before importing again."))
-        if not await self._check_request_channel(ctx):
-            return
-        ok_cd, rem = check_cooldown("import", ctx.author.id, 10.0)
-        if not ok_cd:
-            return await self._send_v2(ctx, self._error_card(f"Wait `{rem}s` before importing again."))
         if not entries:
             return await self._send_v2(ctx, self._error_card("No valid tracks found in that file."))
 
@@ -1251,6 +1246,7 @@ class MusicCog(commands.Cog):
         player.enqueue_many(tracks)
         player._controller_ctx = ctx
         if not was_active:
+            player._swap_banner_next = True
             player.current = None
             await player.play_next()
         await self._update_controller(ctx, player)
@@ -1292,8 +1288,139 @@ class MusicCog(commands.Cog):
                 await player.controller_message.edit(view=layout, attachments=[bf])
             else:
                 await player.controller_message.edit(view=layout)
+        except discord.NotFound:
+            player.controller_message = None
+            player.controller_channel = None
         except discord.HTTPException as exc:
             print(f"[ui] on_queue_finished edit warning: {exc}", flush=True)
+
+    async def _voice_watchdog_loop(self):
+        await self.bot.wait_until_ready()
+        try:
+            while not self.bot.is_closed():
+                await asyncio.sleep(15)
+                try:
+                    await self._sweep_voice_and_players()
+                except Exception as exc:
+                    print(f"[watchdog] Sweep warning: {exc}", flush=True)
+        except asyncio.CancelledError:
+            pass
+
+    async def _sweep_voice_and_players(self):
+        now = time.time()
+        players = getattr(self.bot, "_players", {})
+
+        for gid, player in list(players.items()):
+            if getattr(player, "_disconnecting", False):
+                continue
+            try:
+                gs = await db.get_guild_settings(gid)
+                always_247 = bool(gs.get("always_on_247", False))
+                timeout_s = max(30, int(gs.get("idle_timeout") or IDLE_TIMEOUT_SECONDS))
+            except Exception:
+                always_247 = bool(getattr(player, "always_on_247", False))
+                timeout_s = max(30, int(getattr(player, "_idle_timeout", IDLE_TIMEOUT_SECONDS)))
+
+            player.always_on_247 = always_247
+            player._idle_timeout = timeout_s
+            vc = player._get_voice_client()
+            chan = getattr(vc, "channel", None) if vc is not None else None
+
+            if vc is not None and chan is not None:
+                player._orphaned_since = None
+                humans = [m for m in chan.members if not m.bot]
+                if len(humans) == 0:
+                    if player._empty_since is None:
+                        player._empty_since = now
+                    if not player.is_paused and not player._starting_playback and player.current is not None:
+                        allowed = set(getattr(player, "_auto_pause_user_ids", set()))
+                        if getattr(player.current, "requester", None):
+                            allowed.add(player.current.requester.id)
+                        await player.pause(auto=True, allowed_users=allowed)
+                        player._swap_banner_next = True
+                        if player._controller_ctx:
+                            await self._update_controller(player._controller_ctx, player)
+                    if not always_247 and (now - player._empty_since >= timeout_s):
+                        print(f"[watchdog] Guild {gid}: empty VC for {timeout_s}s -> disconnecting.", flush=True)
+                        await player.disconnect()
+                        continue
+                else:
+                    player._empty_since = None
+
+                if (
+                    not always_247
+                    and player.current is None
+                    and not player.queue
+                    and not player.is_playing()
+                    and not player.is_paused
+                    and not player._starting_playback
+                ):
+                    if player._idle_since is None:
+                        player._idle_since = player._last_activity or now
+                    if now - player._idle_since >= timeout_s:
+                        print(f"[watchdog] Guild {gid}: idle/Queue Finished for {timeout_s}s -> disconnecting.", flush=True)
+                        await player.disconnect()
+                        continue
+            else:
+                player._empty_since = None
+                if player.current is not None and not player._starting_playback:
+                    if player._orphaned_since is None:
+                        player._orphaned_since = now
+                    elif now - player._orphaned_since >= 30:
+                        print(f"[watchdog] Guild {gid}: orphaned active track (vc=None >30s) -> cleaning up.", flush=True)
+                        await player.disconnect()
+                        continue
+                elif player.current is None and player.controller_message is not None:
+                    if player._idle_since is None:
+                        player._idle_since = player._last_activity or now
+                    if not always_247 and (now - player._idle_since >= timeout_s):
+                        print(f"[watchdog] Guild {gid}: orphan Queue Finished card (vc=None) -> deleting.", flush=True)
+                        await player.disconnect()
+                        continue
+                else:
+                    player._orphaned_since = None
+
+        seen_vc_guilds: set[int] = set()
+        for guild in list(self.bot.guilds):
+            vc = guild.voice_client
+            if vc is None or guild.id in players:
+                continue
+            seen_vc_guilds.add(guild.id)
+            chan = getattr(vc, "channel", None)
+            if chan is None:
+                continue
+            humans = [m for m in chan.members if not m.bot]
+            if len(humans) == 0:
+                try:
+                    gs = await db.get_guild_settings(guild.id)
+                    if bool(gs.get("always_on_247", False)):
+                        self._orphan_vc_since.pop(guild.id, None)
+                        continue
+                    timeout_s = max(30, int(gs.get("idle_timeout") or IDLE_TIMEOUT_SECONDS))
+                except Exception:
+                    timeout_s = IDLE_TIMEOUT_SECONDS
+                since = self._orphan_vc_since.setdefault(guild.id, now)
+                if now - since >= timeout_s:
+                    print(f"[watchdog] Guild {guild.id}: unmanaged empty VC for {timeout_s}s -> disconnecting.", flush=True)
+                    try:
+                        await asyncio.wait_for(chan.edit(status=None), timeout=5.0)
+                    except Exception:
+                        pass
+                    try:
+                        await asyncio.wait_for(vc.disconnect(force=True), timeout=5.0)
+                    except TypeError:
+                        try:
+                            await asyncio.wait_for(vc.disconnect(), timeout=5.0)
+                        except Exception:
+                            pass
+                    except Exception:
+                        pass
+                    self._orphan_vc_since.pop(guild.id, None)
+            else:
+                self._orphan_vc_since.pop(guild.id, None)
+        for gid in list(self._orphan_vc_since):
+            if gid not in seen_vc_guilds:
+                self._orphan_vc_since.pop(gid, None)
 
     @commands.Cog.listener()
     async def on_voice_state_update(
@@ -1305,18 +1432,18 @@ class MusicCog(commands.Cog):
         if member.id == self.bot.user.id:
             if before.channel is not None and after.channel is None:
                 try:
-                    await before.channel.edit(status=None)
+                    await asyncio.wait_for(before.channel.edit(status=None), timeout=5.0)
                 except Exception:
                     pass
-                player = get_player(self.bot, before.channel.guild.id)
+                player = getattr(self.bot, "_players", {}).get(before.channel.guild.id)
                 if player:
                     await player.stop()
             elif before.channel is not None and after.channel is not None and before.channel.id != after.channel.id:
                 try:
-                    await before.channel.edit(status=None)
+                    await asyncio.wait_for(before.channel.edit(status=None), timeout=5.0)
                 except Exception:
                     pass
-                player = get_player(self.bot, after.channel.guild.id)
+                player = getattr(self.bot, "_players", {}).get(after.channel.guild.id)
                 if player and player.current:
                     asyncio.create_task(player._push_vc_status_reliably(player.current, paused=player.is_paused))
             return
@@ -1324,36 +1451,53 @@ class MusicCog(commands.Cog):
         if member.bot:
             return
 
-        player = get_player(self.bot, member.guild.id)
+        player = getattr(self.bot, "_players", {}).get(member.guild.id)
+        if player is None:
+            return
         vc = player._get_voice_client()
-        if vc is None or not vc.channel:
+        if vc is None or not getattr(vc, "channel", None):
             return
 
         bot_chan = vc.channel
+        before_id = before.channel.id if before.channel else None
+        after_id = after.channel.id if after.channel else None
 
-        if before.channel == bot_chan and after.channel != bot_chan:
+        if before_id == bot_chan.id and after_id != bot_chan.id:
             humans = [m for m in bot_chan.members if not m.bot]
             if len(humans) == 0:
+                player._empty_since = time.time()
+                try:
+                    gs = await db.get_guild_settings(member.guild.id)
+                    always_247 = bool(gs.get("always_on_247", False))
+                    player.always_on_247 = always_247
+                    player._idle_timeout = max(30, int(gs.get("idle_timeout") or IDLE_TIMEOUT_SECONDS))
+                except Exception:
+                    always_247 = bool(getattr(player, "always_on_247", False))
+
                 timer = player.empty_channel_timer
-                if timer and not timer.done():
+                if timer and timer is not asyncio.current_task() and not timer.done():
                     timer.cancel()
-                player.empty_channel_timer = asyncio.create_task(
-                    self._empty_channel_grace(player, bot_chan)
-                )
+                player.empty_channel_timer = None
+                if not always_247:
+                    player.empty_channel_timer = asyncio.create_task(
+                        self._empty_channel_grace(player, bot_chan)
+                    )
 
                 if not player.is_paused and player.current is not None:
                     allowed = {member.id}
                     if getattr(player.current, "requester", None):
                         allowed.add(player.current.requester.id)
                     await player.pause(auto=True, allowed_users=allowed)
+                    player._swap_banner_next = True
                     if player._controller_ctx:
                         await self._update_controller(player._controller_ctx, player)
 
-        elif after.channel == bot_chan and before.channel != bot_chan:
+        elif after_id == bot_chan.id and before_id != bot_chan.id:
+            player._empty_since = None
             timer = player.empty_channel_timer
-            if timer and not timer.done():
+            if timer and timer is not asyncio.current_task() and not timer.done():
                 timer.cancel()
-                player.empty_channel_timer = None
+            player.empty_channel_timer = None
 
             if player.is_paused and getattr(player, "auto_paused", False):
                 allowed_users = getattr(player, "_auto_pause_user_ids", set())
@@ -1364,12 +1508,32 @@ class MusicCog(commands.Cog):
                         await self._update_controller(player._controller_ctx, player)
 
     async def _empty_channel_grace(self, player: MusicPlayer, channel: discord.VoiceChannel):
-        await asyncio.sleep(180)
-        vc = player._get_voice_client()
-        if vc is not None and vc.channel == channel:
-            humans = [m for m in vc.channel.members if not m.bot]
-            if len(humans) == 0 and not getattr(player, 'always_on_247', False):
-                await player.stop()
+        try:
+            try:
+                gs = await db.get_guild_settings(player.guild_id)
+                timeout_s = max(30, int(gs.get("idle_timeout") or IDLE_TIMEOUT_SECONDS))
+            except Exception:
+                timeout_s = max(30, int(getattr(player, "_idle_timeout", IDLE_TIMEOUT_SECONDS)))
+            await asyncio.sleep(timeout_s)
+            if getattr(player, "_disconnecting", False):
+                return
+            vc = player._get_voice_client()
+            if vc is not None and getattr(vc, "channel", None) is not None and vc.channel.id == channel.id:
+                humans = [m for m in vc.channel.members if not m.bot]
+                try:
+                    gs = await db.get_guild_settings(player.guild_id)
+                    always_247 = bool(gs.get("always_on_247", False))
+                except Exception:
+                    always_247 = bool(getattr(player, "always_on_247", False))
+                if len(humans) == 0 and not always_247:
+                    print(f"[timer] Guild {player.guild_id}: empty VC grace ({timeout_s}s) expired -> disconnecting.", flush=True)
+                    await player.disconnect()
+            elif vc is None and player.controller_message is not None and player.current is None:
+                await player.disconnect()
+        except asyncio.CancelledError:
+            pass
+        finally:
+            if getattr(player, "empty_channel_timer", None) is asyncio.current_task():
                 player.empty_channel_timer = None
 
     @commands.Cog.listener()
@@ -1386,8 +1550,8 @@ class MusicCog(commands.Cog):
         except Exception:
             pass
 
-        player = get_player(self.bot, message.guild.id)
-        if not player.controller_message or not player.controller_channel:
+        player = getattr(self.bot, "_players", {}).get(message.guild.id)
+        if not player or not player.controller_message or not player.controller_channel:
             return
         if message.channel.id != player.controller_channel:
             return

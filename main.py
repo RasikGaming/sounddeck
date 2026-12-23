@@ -181,7 +181,7 @@ class SoundDeckBot(_BASE_BOT_CLS):
             return {}
         guilds_dir = os.path.join(_ASSETS_DIR, "guilds")
         try:
-                        paths = await asyncio.get_running_loop().run_in_executor(None, generate_color_pack, hex_u, guilds_dir)
+            paths = await asyncio.get_running_loop().run_in_executor(None, generate_color_pack, hex_u, guilds_dir)
         except Exception:
             return {}
         names = {"eq_live": f"eq_{hex_u.lower()}", "knob": f"knob_{hex_u.lower()}", "loading": f"load_{hex_u.lower()}"}
