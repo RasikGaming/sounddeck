@@ -530,3 +530,28 @@ def test_bot_vc_leave_preserves_queue_finished_card():
             player._idle_task.cancel()
 
     asyncio.run(_run())
+
+
+def test_autoplay_recovers_edit_seed_from_description(monkeypatch):
+    import asyncio
+    from utils.audio_source import AudioSourceManager
+
+    class FakeYDL:
+        def __init__(self, _opts):
+            pass
+        def __enter__(self):
+            return self
+        def __exit__(self, *_a):
+            return False
+        def extract_info(self, _url, download=False):
+            return {
+                "title": "Rockstar | Billy Hargrove (Stranger Things)",
+                "uploader": "TheNerdMaster",
+                "description": "Footage : Stranger Things\nMusic : Post Malone - Rockstar (Stranger Things C418 Remix)\nSoftware : Premiere",
+            }
+
+    import utils.audio_source as as_mod
+    monkeypatch.setattr(as_mod.yt_dlp, "YoutubeDL", FakeYDL)
+    sm = AudioSourceManager()
+    artist, title = asyncio.run(sm._recover_yt_song_seed("https://www.youtube.com/watch?v=0scMZIDBLMg", "Rockstar"))
+    assert artist == "Post Malone" and title == "Rockstar"

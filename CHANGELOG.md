@@ -1,4 +1,9 @@
 # Changelog
+## v1.2.6 - 2026-12-23
+- Added genre-agnostic `_recover_yt_song_seed()` using YouTube Content-ID tags and description credit lines (`Music/Song/Track/Audio/BGM/OST : Artist - Song`) so fan edits/AMVs/GMVs seed autoplay from the real song instead of the uploader channel.
+- Expanded ListenBrainz Labs `similar-recordings` algorithms (`days_9000` -> `days_7500` -> `top_n_listeners_1000` -> `days_180`) with live `[autoplay] seed=... source=...` logs.
+- Forced untrusted autoplay YT Mix candidates through `find_best_match()` so fan re-upload channels are replaced with official audio, and bumped retry window to 6 candidates.
+
 ## v1.2.5 - 2026-12-23
 - Preserved `STUDIO QUEUE FINISHED` card for its 180s window when the bot leaves/drops VC (`on_voice_state_update`), preventing instant `<1s` card deletion before users can click `Auto`/`Replay`.
 - Replaced stale `self._last_activity` fallback with `now` when initializing `_idle_since`, guarded `_empty_channel_grace`'s `vc=None` branch with `always_on_247` + full `timeout_s`, and added `reason=` logging to `disconnect()`/`stop()` and `on_queue_finished`.

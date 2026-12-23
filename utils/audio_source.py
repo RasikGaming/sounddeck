@@ -1062,11 +1062,82 @@ class AudioSourceManager:
             sc_res["provider"] = "SoundCloud"
         return sc_res
 
+    async def _recover_yt_song_seed(self, webpage_url: str, fallback_title: str) -> tuple[str, str]:
+        """Extract real (artist, title) from YouTube Content-ID tags or description credits (any genre/edit)."""
+        vid_m = re.search(r"(?:v=|youtu\.be/)([A-Za-z0-9_-]{11})", webpage_url or "")
+        if not vid_m:
+            return "", ""
+        url = f"https://www.youtube.com/watch?v={vid_m.group(1)}"
+        loop = asyncio.get_running_loop()
+
+        def _fetch_meta():
+            opts = {
+                "quiet": True, "no_warnings": True, "noplaylist": True,
+                "skip_download": True, "socket_timeout": 8,
+                "geo_bypass": True, "cachedir": False, "source_address": "0.0.0.0",
+                "ignore_no_formats_error": True,
+            }
+            proxy = os.environ.get("YT_PROXY", "").strip()
+            if proxy:
+                opts["proxy"] = proxy
+            cookie_path = _prepare_ram_cookies()
+            if cookie_path:
+                opts["cookiefile"] = cookie_path
+            try:
+                with yt_dlp.YoutubeDL(opts) as ydl:
+                    return ydl.extract_info(url, download=False) or {}
+            except Exception:
+                return {}
+
+        info = await loop.run_in_executor(_YDL_EXECUTOR, _fetch_meta)
+        if not isinstance(info, dict):
+            return "", ""
+
+        meta_t = str(info.get("track") or "").strip()
+        meta_a = str(info.get("artist") or "").strip()
+        if meta_t and meta_a:
+            return self._clean_artist_label(meta_a), self._clean_song_title(meta_t)
+
+        desc = str(info.get("description") or "")
+        credit_re = re.compile(
+            r"(?:^|\n)\s*(?:music|song|track|audio|bgm|soundtrack|ost)\s*[:=\-–—]+\s*([^\n]{3,120})",
+            re.IGNORECASE,
+        )
+        for m in credit_re.finditer(desc):
+            line = m.group(1).strip()
+            for sep in (" - ", " – ", " — "):
+                if sep in line:
+                    left, right = [p.strip() for p in line.split(sep, 1)]
+                    right = re.split(
+                        r"\s*[|\(]|(?:\s+(?:software|footage|edit)\b)",
+                        right, maxsplit=1, flags=re.IGNORECASE,
+                    )[0].strip()
+                    left = re.sub(r"\b(?:ft\.?|feat\.?)\s+.*$", "", left, flags=re.IGNORECASE).strip()
+                    if 2 <= len(left) <= 45 and 2 <= len(right) <= 60:
+                        return self._clean_artist_label(left), self._clean_song_title(right)
+            if " by " in line.lower():
+                parts = re.split(r"\s+by\s+", line, maxsplit=1, flags=re.IGNORECASE)
+                if len(parts) == 2:
+                    t_p = re.split(r"\s*[|\(]", parts[0], maxsplit=1)[0].strip()
+                    a_p = re.split(r"\s*[|\(,]", parts[1], maxsplit=1)[0].strip()
+                    if 2 <= len(a_p) <= 45 and 2 <= len(t_p) <= 60:
+                        return self._clean_artist_label(a_p), self._clean_song_title(t_p)
+
+        raw_t = str(info.get("title") or fallback_title or "")
+        for sep in (" - ", " – ", " — "):
+            if sep in raw_t:
+                left, right = [p.strip() for p in raw_t.split(sep, 1)]
+                right = re.split(r"\s*[|\(\[]", right, maxsplit=1)[0].strip()
+                if 2 <= len(left) <= 40 and 2 <= len(right) <= 50:
+                    return self._clean_artist_label(left), self._clean_song_title(right)
+        return "", ""
+
     async def get_autoplay_candidates(self, webpage_url: str, title: str, artist: str) -> list[dict]:
-        """Song-level radio: ListenBrainz Labs co-occurrence -> ranked Deezer Radio -> iTunes -> cookieless YT mix."""
+        """Genre-agnostic song radio: Seed Recovery -> ListenBrainz Labs -> ranked Deezer -> iTunes -> cookieless YT."""
         lead_a = self._clean_artist_label(artist)
         clean_t = self._clean_song_title(title)
-        user_ref = f"{title} {artist}"
+        user_ref = f"{clean_t} {lead_a}"
+        sess = _get_radio_session()
 
         seed_artists: list[str] = []
         if lead_a and lead_a != "Unknown Artist":
@@ -1081,20 +1152,18 @@ class AudioSourceManager:
             p = self._clean_artist_label(extra)
             if p and p != "Unknown Artist" and p.lower() not in {s.lower() for s in seed_artists}:
                 seed_artists.append(p)
-
         seed_lowers = {s.lower() for s in seed_artists}
-        sess = _get_radio_session()
 
-        def _bucket(rows: list[tuple[float, dict]]) -> list[dict]:
+        def _bucket(rows: list[tuple[float, dict]], ref_text: str) -> list[dict]:
             diff_a: list[tuple[float, dict]] = []
             same_a: list[tuple[float, dict]] = []
             seen: set[str] = set()
             for sc, item in rows:
                 t_n = (item.get("title") or "").strip()
                 a_n = (item.get("artist") or "").strip()
-                if not t_n or not a_n:
+                if not t_n or not a_n or a_n.lower() == "unknown artist":
                     continue
-                if self._has_unwanted_spinoff(t_n, user_ref) or _COMPILATION_RE.search(t_n):
+                if self._has_unwanted_spinoff(t_n, ref_text) or _COMPILATION_RE.search(t_n):
                     continue
                 k = f"{t_n.lower()}::{a_n.lower()}"
                 if k in seen:
@@ -1108,121 +1177,146 @@ class AudioSourceManager:
             same_a.sort(key=lambda pair: pair[0], reverse=True)
             return [it for _s, it in (diff_a + same_a)]
 
-        # 1. Primary: ListenBrainz Labs similar-recordings (global session co-occurrence, zero IP/cookie bias)
-        if clean_t and lead_a and lead_a != "Unknown Artist":
-            mbid = ""
+        async def _lookup_mbid(ca: str, ct: str) -> str:
+            if not ca or not ct or ca == "Unknown Artist":
+                return ""
             try:
                 lu_url = (
                     "https://api.listenbrainz.org/1/metadata/lookup/"
-                    f"?artist_name={urllib.parse.quote(lead_a)}&recording_name={urllib.parse.quote(clean_t)}"
+                    f"?artist_name={urllib.parse.quote(ca)}&recording_name={urllib.parse.quote(ct)}"
                 )
                 async with sess.get(lu_url) as r_lu:
                     if r_lu.status == 200:
                         lu_data = await r_lu.json(content_type=None)
                         if isinstance(lu_data, dict):
-                            mbid = str(lu_data.get("recording_mbid") or "").strip()
+                            mid = str(lu_data.get("recording_mbid") or "").strip()
+                            if mid:
+                                return mid
             except Exception:
                 pass
+            try:
+                mb_q = f'recording:"{ct}" AND artist:"{ca}"'
+                mb_url = f"https://musicbrainz.org/ws/2/recording/?query={urllib.parse.quote(mb_q)}&fmt=json&limit=5"
+                mb_hdrs = {"User-Agent": "SoundDeck/1.2.6 (https://github.com/RasikGaming/sounddeck)"}
+                async with sess.get(mb_url, headers=mb_hdrs) as r_mb:
+                    if r_mb.status == 200:
+                        recs = (await r_mb.json(content_type=None)).get("recordings") or []
+                        for rec in recs:
+                            rt = str(rec.get("title") or "")
+                            if not self._has_unwanted_spinoff(rt, f"{ct} {ca}") and rec.get("id"):
+                                return str(rec["id"])
+                        if recs and recs[0].get("id"):
+                            return str(recs[0]["id"])
+            except Exception:
+                pass
+            return ""
 
+        async def _query_lb_similar(mbid: str, ref_text: str) -> list[dict]:
             if not mbid:
+                return []
+            ep = "https://labs.api.listenbrainz.org/similar-recordings/json"
+            algos = (
+                "session_based_days_9000_session_300_contribution_5_threshold_15_limit_50_skip_30",
+                "session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30",
+                "session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30_top_n_listeners_1000",
+                "session_based_days_180_session_300_contribution_5_threshold_15_limit_50_skip_30",
+            )
+            sim_rows: list[dict] = []
+            for algo in algos:
                 try:
-                    mb_q = f'recording:"{clean_t}" AND artist:"{lead_a}"'
-                    mb_url = f"https://musicbrainz.org/ws/2/recording/?query={urllib.parse.quote(mb_q)}&fmt=json&limit=5"
-                    mb_hdrs = {"User-Agent": "SoundDeck/1.2.4 (https://github.com/RasikGaming/sounddeck)"}
-                    async with sess.get(mb_url, headers=mb_hdrs) as r_mb:
-                        if r_mb.status == 200:
-                            recs = (await r_mb.json(content_type=None)).get("recordings") or []
-                            for rec in recs:
-                                rt = str(rec.get("title") or "")
-                                if not self._has_unwanted_spinoff(rt, user_ref) and rec.get("id"):
-                                    mbid = str(rec["id"])
-                                    break
-                            if not mbid and recs and recs[0].get("id"):
-                                mbid = str(recs[0]["id"])
+                    async with sess.post(ep, json=[{"recording_mbids": [mbid], "algorithm": algo}]) as r_sim:
+                        if r_sim.status == 200:
+                            payload = await r_sim.json(content_type=None)
+                            if isinstance(payload, list) and payload:
+                                sim_rows = payload
+                                break
+                except Exception:
+                    continue
+            if not sim_rows:
+                return []
+
+            sim_rows.sort(key=lambda x: float(x.get("score") or 0.0), reverse=True)
+            lb_items: list[tuple[float, dict]] = []
+            need_meta: list[tuple[float, str]] = []
+            for row in sim_rows[:30]:
+                if not isinstance(row, dict):
+                    continue
+                sc = float(row.get("score") or 0.0)
+                rmbid = str(row.get("recording_mbid") or "").strip()
+                rname = str(row.get("recording_name") or row.get("title") or "").strip()
+                aname = str(row.get("artist_credit_name") or row.get("artist") or "").strip()
+                if rname and aname:
+                    lb_items.append((sc, {
+                        "title": rname, "artist": aname, "uploader": aname,
+                        "duration": int((row.get("length") or 0) // 1000) if row.get("length") else 0,
+                        "url": "", "thumbnail": "",
+                    }))
+                elif rmbid:
+                    need_meta.append((sc, rmbid))
+
+            if need_meta:
+                score_map = {m: sc for sc, m in need_meta[:25]}
+                mbids_csv = ",".join(score_map.keys())
+                try:
+                    meta_url = f"https://api.listenbrainz.org/1/metadata/recording/?recording_mbids={mbids_csv}&inc=artist"
+                    async with sess.get(meta_url) as r_md:
+                        if r_md.status == 200:
+                            mdata = await r_md.json(content_type=None)
+                            pairs = mdata.items() if isinstance(mdata, dict) else (
+                                (str(it.get("recording_mbid") or ""), it) for it in (mdata or []) if isinstance(it, dict)
+                            )
+                            for km, info in pairs:
+                                if not isinstance(info, dict):
+                                    continue
+                                rec_d = info.get("recording") or {}
+                                art_d = info.get("artist") or {}
+                                rn = str(rec_d.get("name") or info.get("recording_name") or "").strip()
+                                an = str(art_d.get("name") or info.get("artist_credit_name") or "").strip()
+                                ln = rec_d.get("length") or info.get("length") or 0
+                                if rn and an:
+                                    lb_items.append((score_map.get(km, 0.0), {
+                                        "title": rn, "artist": an, "uploader": an,
+                                        "duration": int(ln // 1000) if ln else 0,
+                                        "url": "", "thumbnail": "",
+                                    }))
                 except Exception:
                     pass
+            return _bucket(lb_items, ref_text)
 
-            if mbid:
-                sim_rows: list[dict] = []
-                for ep, algo in (
-                    (
-                        "https://labs.api.listenbrainz.org/similar-recordings/json",
-                        "session_based_days_180_session_300_contribution_5_threshold_15_limit_50_skip_30",
-                    ),
-                    (
-                        "https://labs.api.listenbrainz.org/mlhd-similar-recordings/json",
-                        "session_based_mlhd_session_300_contribution_5_threshold_15_limit_50_skip_30",
-                    ),
-                ):
-                    try:
-                        async with sess.post(ep, json=[{"recording_mbids": [mbid], "algorithm": algo}]) as r_sim:
-                            if r_sim.status == 200:
-                                payload = await r_sim.json(content_type=None)
-                                if isinstance(payload, list) and payload:
-                                    sim_rows = payload
-                                    break
-                    except Exception:
+        # 1. Try ListenBrainz directly on provided metadata
+        mbid = await _lookup_mbid(lead_a, clean_t)
+        if mbid:
+            ranked_lb = await _query_lb_similar(mbid, user_ref)
+            if len(ranked_lb) >= 3:
+                print(f"[autoplay] seed=({lead_a} - {clean_t}) source=listenbrainz count={len(ranked_lb)}", flush=True)
+                return ranked_lb
+
+        # 2. Seed miss (often fan edits/AMVs/re-uploads) -> recover real song from YT Content-ID / description
+        if webpage_url and ("youtube.com" in webpage_url or "youtu.be" in webpage_url):
+            rec_a, rec_t = await self._recover_yt_song_seed(webpage_url, title)
+            if rec_a and rec_t:
+                for cand_a, cand_t in ((rec_a, rec_t), (rec_t, rec_a)):
+                    if cand_a.lower() == lead_a.lower() and cand_t.lower() == clean_t.lower():
                         continue
+                    mbid_r = await _lookup_mbid(cand_a, cand_t)
+                    if mbid_r:
+                        lead_a, clean_t = cand_a, cand_t
+                        user_ref = f"{clean_t} {lead_a}"
+                        seed_artists = [lead_a]
+                        seed_lowers = {lead_a.lower()}
+                        ranked_lb = await _query_lb_similar(mbid_r, user_ref)
+                        if len(ranked_lb) >= 3:
+                            print(f"[autoplay] seed=({lead_a} - {clean_t}) source=listenbrainz_recovered count={len(ranked_lb)}", flush=True)
+                            return ranked_lb
+                        break
+                else:
+                    # Even if ListenBrainz lacked MBID, pass recovered artist/title to Deezer/iTunes
+                    lead_a, clean_t = rec_a, rec_t
+                    user_ref = f"{clean_t} {lead_a}"
+                    seed_artists = [lead_a]
+                    seed_lowers = {lead_a.lower()}
 
-                if sim_rows:
-                    sim_rows.sort(key=lambda x: float(x.get("score") or 0.0), reverse=True)
-                    lb_items: list[tuple[float, dict]] = []
-                    need_meta: list[tuple[float, str]] = []
-                    for row in sim_rows[:30]:
-                        if not isinstance(row, dict):
-                            continue
-                        sc = float(row.get("score") or 0.0)
-                        rmbid = str(row.get("recording_mbid") or "").strip()
-                        rname = str(row.get("recording_name") or row.get("title") or "").strip()
-                        aname = str(row.get("artist_credit_name") or row.get("artist") or "").strip()
-                        if rname and aname:
-                            lb_items.append((sc, {
-                                "title": rname,
-                                "artist": aname,
-                                "uploader": aname,
-                                "duration": int((row.get("length") or 0) // 1000) if row.get("length") else 0,
-                                "url": "",
-                                "thumbnail": "",
-                            }))
-                        elif rmbid:
-                            need_meta.append((sc, rmbid))
-
-                    if need_meta:
-                        score_map = {m: sc for sc, m in need_meta[:25]}
-                        mbids_csv = ",".join(score_map.keys())
-                        try:
-                            meta_url = f"https://api.listenbrainz.org/1/metadata/recording/?recording_mbids={mbids_csv}&inc=artist"
-                            async with sess.get(meta_url) as r_md:
-                                if r_md.status == 200:
-                                    mdata = await r_md.json(content_type=None)
-                                    pairs = mdata.items() if isinstance(mdata, dict) else (
-                                        (str(it.get("recording_mbid") or ""), it) for it in (mdata or []) if isinstance(it, dict)
-                                    )
-                                    for km, info in pairs:
-                                        if not isinstance(info, dict):
-                                            continue
-                                        rec_d = info.get("recording") or {}
-                                        art_d = info.get("artist") or {}
-                                        rn = str(rec_d.get("name") or info.get("recording_name") or "").strip()
-                                        an = str(art_d.get("name") or info.get("artist_credit_name") or "").strip()
-                                        ln = rec_d.get("length") or info.get("length") or 0
-                                        if rn and an:
-                                            lb_items.append((score_map.get(km, 0.0), {
-                                                "title": rn,
-                                                "artist": an,
-                                                "uploader": an,
-                                                "duration": int(ln // 1000) if ln else 0,
-                                                "url": "",
-                                                "thumbnail": "",
-                                            }))
-                        except Exception:
-                            pass
-
-                    ranked_lb = _bucket(lb_items)
-                    if len(ranked_lb) >= 3:
-                        return ranked_lb
-
-        # 2. Fallback: Deezer Artist Radio sorted by popularity rank (no blind shuffle)
+        # 3. Fallback: Deezer Artist Radio sorted by popularity rank (no blind shuffle)
         dz_rows: list[tuple[float, dict]] = []
         resolved_ids: list[int] = []
         if clean_t and lead_a and lead_a != "Unknown Artist":
@@ -1240,15 +1334,11 @@ class AudioSourceManager:
             if len(resolved_ids) >= 1:
                 break
             try:
-                async with sess.get(
-                    f"https://api.deezer.com/search/artist?q={urllib.parse.quote(seed_a)}&limit=5"
-                ) as r1:
+                async with sess.get(f"https://api.deezer.com/search/artist?q={urllib.parse.quote(seed_a)}&limit=5") as r1:
                     if r1.status == 200:
                         adata = (await r1.json()).get("data") or []
                         if adata:
-                            exact_matches = [
-                                a for a in adata if a.get("name", "").strip().lower() == seed_a.lower()
-                            ]
+                            exact_matches = [a for a in adata if a.get("name", "").strip().lower() == seed_a.lower()]
                             pool = exact_matches if exact_matches else adata
                             best_a = max(pool, key=lambda x: int(x.get("nb_fan") or 0))
                             aid = int(best_a["id"])
@@ -1262,12 +1352,10 @@ class AudioSourceManager:
                 async with sess.get(f"https://api.deezer.com/artist/{aid}/radio?limit=25") as r2:
                     if r2.status == 200:
                         for tr in (await r2.json()).get("data") or []:
+                            an = ((tr.get("artist") or {}).get("name") or "").strip()
                             dz_rows.append((float(tr.get("rank") or 0), {
-                                "title": (tr.get("title") or "").strip(),
-                                "artist": ((tr.get("artist") or {}).get("name") or "").strip(),
-                                "uploader": ((tr.get("artist") or {}).get("name") or "").strip(),
-                                "duration": int(tr.get("duration") or 0),
-                                "url": tr.get("link") or "",
+                                "title": (tr.get("title") or "").strip(), "artist": an, "uploader": an,
+                                "duration": int(tr.get("duration") or 0), "url": tr.get("link") or "",
                                 "thumbnail": (tr.get("album") or {}).get("cover_big") or "",
                             }))
                 if len(dz_rows) < 5:
@@ -1279,56 +1367,47 @@ class AudioSourceManager:
                                         for tr in (await r4.json()).get("data") or []:
                                             an = ((tr.get("artist") or {}).get("name") or ra.get("name") or "").strip()
                                             dz_rows.append((float(tr.get("rank") or 0), {
-                                                "title": (tr.get("title") or "").strip(),
-                                                "artist": an,
-                                                "uploader": an,
-                                                "duration": int(tr.get("duration") or 0),
-                                                "url": tr.get("link") or "",
+                                                "title": (tr.get("title") or "").strip(), "artist": an, "uploader": an,
+                                                "duration": int(tr.get("duration") or 0), "url": tr.get("link") or "",
                                                 "thumbnail": (tr.get("album") or {}).get("cover_big") or "",
                                             }))
             except Exception as exc:
                 print(f"[autoplay] Deezer radio warning: {exc}", flush=True)
 
-        ranked_dz = _bucket(dz_rows)
+        ranked_dz = _bucket(dz_rows, user_ref)
         if ranked_dz:
+            print(f"[autoplay] seed=({lead_a} - {clean_t}) source=deezer count={len(ranked_dz)}", flush=True)
             return ranked_dz
 
-        # 3. Fallback: iTunes genre search
-        _GENERIC_GENRES = {
-            "soundtrack", "original score", "tv soundtrack", "video game", "musical", "children's music"
-        }
+        # 4. Fallback: iTunes genre search
+        _GENERIC_GENRES = {"soundtrack", "original score", "tv soundtrack", "video game", "musical", "children's music"}
         if lead_a and lead_a != "Unknown Artist":
             it_rows: list[tuple[float, dict]] = []
             try:
                 q_term = urllib.parse.quote(f"{clean_t} {lead_a}".strip())
-                async with sess.get(
-                    f"https://itunes.apple.com/search?term={q_term}&entity=song&limit=1&country=IN"
-                ) as r_g:
+                async with sess.get(f"https://itunes.apple.com/search?term={q_term}&entity=song&limit=1&country=IN") as r_g:
                     if r_g.status == 200:
                         g_res = (await r_g.json(content_type=None)).get("results") or []
                         genre = (g_res[0].get("primaryGenreName") or "").strip() if g_res else ""
                         if genre and genre.lower() not in _GENERIC_GENRES:
-                            async with sess.get(
-                                f"https://itunes.apple.com/search?term={urllib.parse.quote(genre)}&entity=song&limit=25&country=IN"
-                            ) as r_s:
+                            async with sess.get(f"https://itunes.apple.com/search?term={urllib.parse.quote(genre)}&entity=song&limit=25&country=IN") as r_s:
                                 if r_s.status == 200:
                                     for s in (await r_s.json(content_type=None)).get("results") or []:
                                         an = (s.get("artistName") or "").strip()
                                         it_rows.append((0.0, {
-                                            "title": (s.get("trackName") or "").strip(),
-                                            "artist": an,
-                                            "uploader": an,
+                                            "title": (s.get("trackName") or "").strip(), "artist": an, "uploader": an,
                                             "duration": int((s.get("trackTimeMillis") or 0) // 1000),
                                             "url": s.get("trackViewUrl") or "",
                                             "thumbnail": (s.get("artworkUrl100") or "").replace("100x100", "600x600"),
                                         }))
             except Exception as exc:
                 print(f"[autoplay] iTunes genre warning: {exc}", flush=True)
-            ranked_it = _bucket(it_rows)
+            ranked_it = _bucket(it_rows, user_ref)
             if ranked_it:
+                print(f"[autoplay] seed=({lead_a} - {clean_t}) source=itunes count={len(ranked_it)}", flush=True)
                 return ranked_it
 
-        # 4. Last resort: cookieless YT Music RDAMVM / RD mix (avoids account watch-history hijack)
+        # 5. Last resort: cookieless YT mix (player.py forces official find_best_match on untrusted uploaders)
         loop = asyncio.get_running_loop()
         vid_match = re.search(r"(?:v=|youtu\.be/)([A-Za-z0-9_-]{11})", webpage_url or "")
         if vid_match:
@@ -1356,6 +1435,7 @@ class AudioSourceManager:
             ):
                 mix_entries = await loop.run_in_executor(_YDL_EXECUTOR, _fetch_yt_mix, mix_url)
                 if len(mix_entries) >= 3:
+                    print(f"[autoplay] seed=({lead_a} - {clean_t}) source=ytmix_lastresort count={len(mix_entries)}", flush=True)
                     return mix_entries
 
         info = await self._extract_info(f"ytsearch8:{lead_a} official audio", flat=True)

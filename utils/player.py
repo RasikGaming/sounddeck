@@ -524,31 +524,43 @@ class MusicPlayer:
                     if any(k in uploader_l for k in _LYRIC_REUPLOAD_CHANNELS):
                         continue
                     vid_id = entry.get("id", "")
-                    w_url = (
+                    raw_url = (
                         entry.get("url")
                         if (entry.get("url") or "").startswith("http")
                         else (f"https://www.youtube.com/watch?v={vid_id}" if vid_id else "")
                     )
                     clean_t, clean_a = self.source_manager._parse_title_and_artist(entry)
+                    cand_artist_l = clean_a.lower()
+                    if not cand_artist_l or cand_artist_l == "unknown artist":
+                        continue
                     cand_core = self._core_title(clean_t)
-                    if not cand_core or (w_url and w_url in recent_urls):
+                    if not cand_core or (raw_url and raw_url in recent_urls):
                         continue
                     if any(rc and len(rc) >= 3 and len(cand_core) >= 3 and (rc in cand_core or cand_core in rc) for rc in recent_cores):
                         continue
-                    cand_artist_l = clean_a.lower()
+                    artist_tok = cand_artist_l.split()[0] if cand_artist_l.split() else ""
+                    is_trusted_yt = bool(
+                        raw_url
+                        and (
+                            uploader_l.endswith("- topic")
+                            or ("vevo" in uploader_l and len(artist_tok) >= 3 and artist_tok in uploader_l)
+                            or uploader_l.strip() == cand_artist_l
+                        )
+                    )
+                    w_url = raw_url if is_trusted_yt else ""
                     is_same = bool(lead_artist and (lead_artist in cand_artist_l or cand_artist_l in lead_artist))
                     is_remix = ("remix" in raw_t.lower() and "remix" not in (finished.title or "").lower())
-                    pool_ordered.append(((0 if not is_same else 2) + (1 if is_remix else 0), entry, w_url, clean_t, clean_a))
+                    pool_ordered.append(((0 if not is_same else 2) + (1 if is_remix else 0), entry, w_url, raw_url, clean_t, clean_a))
 
                 pool_ordered.sort(key=lambda x: x[0])
-                for _prio, entry, w_url, clean_t, clean_a in pool_ordered[:4]:
+                for _prio, entry, w_url, raw_url, clean_t, clean_a in pool_ordered[:6]:
                     track = Track(
                         title=clean_t,
                         artist=clean_a,
                         duration=entry.get("duration") or 0,
                         stream_url="",
                         webpage_url=w_url,
-                        source_url=w_url,
+                        source_url=raw_url or w_url,
                         requester=(
                             self._controller_ctx.author
                             if self._controller_ctx
