@@ -555,3 +555,14 @@ def test_autoplay_recovers_edit_seed_from_description(monkeypatch):
     sm = AudioSourceManager()
     artist, title = asyncio.run(sm._recover_yt_song_seed("https://www.youtube.com/watch?v=0scMZIDBLMg", "Rockstar"))
     assert artist == "Post Malone" and title == "Rockstar"
+
+
+def test_rb_stopword_match_and_feature_dist():
+    from utils.audio_source import _rb_artist_matches, _rb_feature_dist
+    assert _rb_artist_matches("The Police", [{"name": "The Police"}]) is True
+    assert _rb_artist_matches("The Police", [{"name": "The Weeknd"}]) is False
+    assert _rb_artist_matches("Post Malone", [{"name": "Post Malone"}, {"name": "21 Savage"}]) is True
+    seed = {"energy": 0.45, "valence": 0.50, "danceability": 0.55, "acousticness": 0.45, "tempo": 96}
+    ballad = {"energy": 0.47, "valence": 0.52, "danceability": 0.54, "acousticness": 0.42, "tempo": 99}
+    dance_pop = {"energy": 0.90, "valence": 0.85, "danceability": 0.82, "acousticness": 0.03, "tempo": 132}
+    assert _rb_feature_dist(seed, ballad) < _rb_feature_dist(seed, dance_pop)

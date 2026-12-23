@@ -1,4 +1,8 @@
 # Changelog
+## v1.2.7 - 2026-12-23
+- Replaced dead ListenBrainz/MusicBrainz/Deezer quoted search calls with Deezer Artist Radio (`limit=40`) re-ranked by cached, rate-limited ReccoBeats audio-feature distance + popularity tie-break (plus guaranteed fallback so autoplay never returns empty).
+- Fixed `"the"` stopword artist matching bug in ReccoBeats lookups and added optional zero-default `LASTFM_API_KEY` (`track.getSimilar`) support.
+
 ## v1.2.6 - 2026-12-23
 - Added genre-agnostic `_recover_yt_song_seed()` using YouTube Content-ID tags and description credit lines (`Music/Song/Track/Audio/BGM/OST : Artist - Song`) so fan edits/AMVs/GMVs seed autoplay from the real song instead of the uploader channel.
 - Expanded ListenBrainz Labs `similar-recordings` algorithms (`days_9000` -> `days_7500` -> `top_n_listeners_1000` -> `days_180`) with live `[autoplay] seed=... source=...` logs.
