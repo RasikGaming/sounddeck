@@ -1,9 +1,14 @@
 # Changelog
-## v1.2.3 - 2026-12-23
+## v1.2.4 - 2026-12-23
 - Fixed self-cancellation bug in `MusicPlayer.disconnect()` and `LavalinkPlayer.disconnect()` where `_empty_channel_grace`, `_idle_check`, and `_sleep_task` cancelled `asyncio.current_task()`, causing 6-hour empty VC hangs and skipped cleanup.
 - Fixed orphaned `STUDIO QUEUE FINISHED` cards when `vc is None` in `_idle_check()`, added 15s missed-`VOICE_STATE_UPDATE` watchdog sweep (respecting `always_on_247` and `idle_timeout` from DB), added 5s HTTP timeouts on VC status clear / disconnect / message delete, and prevented zombie player creation in `on_voice_state_update` / `on_message`.
 - Fixed auto-pause banner flatline swap, autoplay abort when `vc` is gone, duplicate cooldown checks breaking `/refetch`, `/export`, and `/import`, and mobile `[Leave]` button wrap on `QueueFinishedLayout`.
+- Replaced regional/cookie-biased YT `RDAMVM` autoplay priority with global ListenBrainz Labs `similar-recordings` (`mlhd-similar-recordings` fallback) -> popularity-ranked Deezer Artist Radio (persistent HTTP session, no blind shuffle) -> iTunes genre -> cookieless YT mix last resort.
+
+
+## v1.2.3 - 2026-12-22
 - Blocked unrequested Akustik/Acoustic/Acústico/Unplugged/Stripped/Lo-Fi/Live/Remix variants (including Turkish İ normalization), bumped MATCHER_VERSION=7, and expanded plain-text search pool to ytsearch8.
+
 
 
 ## v1.2.2 - 2026-12-22
