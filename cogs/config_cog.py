@@ -50,6 +50,9 @@ class ConfigCog(commands.Cog):
         if not await is_bot_owner(self.bot, ctx.author):
             card = StudioCardLayout(b, f"{b.symbol} OWNER ONLY", "Only configured **Bot Owner IDs** can access `/config`.", color=b.error_color)
             return await (ctx.send(view=card, ephemeral=True) if ctx.interaction else ctx.send(view=card, delete_after=5))
+        if not ctx.guild:
+            card = StudioCardLayout(b, f"{b.symbol} SERVER ONLY", "Run `/config` inside a server.", color=b.error_color)
+            return await (ctx.send(view=card, ephemeral=True) if ctx.interaction else ctx.send(view=card, delete_after=5))
 
         mutating = any(
             x is not None for x in (accent_color, default_volume, default_dsp, always_on_247, sponsorblock, dj_role, request_channel, prefix)
@@ -60,16 +63,18 @@ class ConfigCog(commands.Cog):
         if mutating:
             if accent_color:
                 clean = accent_color.strip().lstrip("#").removeprefix("0x")
-                if len(clean) == 6 and all(c in "0123456789abcdefABCDEF" for c in clean):
-                    ok_cd, rem = check_cooldown("cfg_theme", self.bot.brand.slot, 15.0)
-                    if not ok_cd:
-                        card = StudioCardLayout(b, f"{b.symbol} COOLDOWN", f"Wait `{rem}s` before updating the bot theme again.", color=b.error_color)
-                        return await (ctx.send(view=card, ephemeral=True) if ctx.interaction else ctx.send(view=card, delete_after=5))
-                    hex_u = clean.upper()
-                    await db.update_guild_settings(0, accent_color=f"#{hex_u}")
-                    if hasattr(self.bot, "apply_bot_theme"):
-                        await self.bot.apply_bot_theme(hex_u)
-                    global_hex_changed = True
+                if not (len(clean) == 6 and all(c in "0123456789abcdefABCDEF" for c in clean)):
+                    card = StudioCardLayout(b, f"{b.symbol} INVALID HEX COLOR", "Provide a 6-digit hex color like `#FF344E`.", color=b.error_color)
+                    return await (ctx.send(view=card, ephemeral=True) if ctx.interaction else ctx.send(view=card, delete_after=5))
+                ok_cd, rem = check_cooldown("cfg_theme", self.bot.brand.slot, 15.0)
+                if not ok_cd:
+                    card = StudioCardLayout(b, f"{b.symbol} COOLDOWN", f"Wait `{rem}s` before updating the bot theme again.", color=b.error_color)
+                    return await (ctx.send(view=card, ephemeral=True) if ctx.interaction else ctx.send(view=card, delete_after=5))
+                hex_u = clean.upper()
+                await db.update_guild_settings(0, accent_color=f"#{hex_u}")
+                if hasattr(self.bot, "apply_bot_theme"):
+                    await self.bot.apply_bot_theme(hex_u)
+                global_hex_changed = True
             if default_volume is not None:
                 updates["default_volume"] = max(0, min(250, default_volume))
             if default_dsp and default_dsp in DSP_PRESETS:
@@ -86,8 +91,12 @@ class ConfigCog(commands.Cog):
                 updates["request_channel_id"] = 0
             elif request_channel is not None:
                 updates["request_channel_id"] = request_channel.id
-            if prefix is not None and 1 <= len(prefix.strip()) <= 5:
-                updates["prefix"] = prefix.strip()
+            if prefix is not None:
+                pfx_clean = prefix.strip()
+                if not (1 <= len(pfx_clean) <= 5):
+                    card = StudioCardLayout(b, f"{b.symbol} INVALID PREFIX", "Prefix must be between 1 and 5 characters.", color=b.error_color)
+                    return await (ctx.send(view=card, ephemeral=True) if ctx.interaction else ctx.send(view=card, delete_after=5))
+                updates["prefix"] = pfx_clean
 
         gs = await db.update_guild_settings(ctx.guild.id, **updates) if updates else await db.get_guild_settings(ctx.guild.id)
 

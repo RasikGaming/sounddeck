@@ -1,5 +1,5 @@
 """
-SoundDeck v1.2.9 — Unified Launcher (single | fleet | public) & Zero-CDN Asset Engine
+SoundDeck v1.2.10 — Unified Launcher (single | fleet | public) & Zero-CDN Asset Engine
 """
 
 import os
@@ -516,11 +516,15 @@ class SoundDeckBot(_BASE_BOT_CLS):
         if isinstance(error, commands.CommandNotFound):
             return
         msg = (
-            f"Missing argument: `{error.param.name}`."
-            if isinstance(error, commands.MissingRequiredArgument)
-            else ("Invalid argument provided." if isinstance(error, commands.BadArgument) else "An unexpected error occurred.")
+            "This command can only be used inside a server."
+            if isinstance(error, commands.NoPrivateMessage)
+            else (
+                f"Missing argument: `{error.param.name}`."
+                if isinstance(error, commands.MissingRequiredArgument)
+                else ("Invalid argument provided." if isinstance(error, commands.BadArgument) else "An unexpected error occurred.")
+            )
         )
-        if not isinstance(error, (commands.MissingRequiredArgument, commands.BadArgument)):
+        if not isinstance(error, (commands.NoPrivateMessage, commands.MissingRequiredArgument, commands.BadArgument)):
             print(f"[Bot #{self.brand.slot} error] '{ctx.command}': {error}", file=sys.stderr, flush=True)
         layout = ui.LayoutView(timeout=None)
         layout.add_item(ui.Container(
@@ -595,7 +599,7 @@ async def launch_fleet():
     if not configs:
         print("ERROR: No BOT_1_TOKEN found in .env. Run 'python setup.py' first.", file=sys.stderr, flush=True)
         sys.exit(1)
-    print(f"[startup] Launching SoundDeck v1.2.9 | mode={BOT_MODE} | backend={AUDIO_BACKEND} | bots={len(configs)}", flush=True)
+    print(f"[startup] Launching SoundDeck v1.2.10 | mode={BOT_MODE} | backend={AUDIO_BACKEND} | bots={len(configs)}", flush=True)
     registry: dict[int, SoundDeckBot] = {}
     try:
         await asyncio.gather(*(supervise_bot(c, registry) for c in configs))

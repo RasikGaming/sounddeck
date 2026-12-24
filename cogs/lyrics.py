@@ -11,7 +11,7 @@ from discord import ui
 from discord.ext import commands
 
 from utils.permissions import check_cooldown
-from utils.player import MusicPlayer, get_player
+from utils.player import MusicPlayer
 from utils.config import get_guild_color, get_guild_themed_icon
 from utils.player_ui import StudioCardLayout, b_ico, ui_ico
 
@@ -383,8 +383,11 @@ class LyricsCog(commands.Cog):
         active_track_url = ""
 
         if query is None:
-            player = get_player(self.bot, ctx.guild.id)
-            if player.current is None:
+            if not ctx.guild:
+                await self._send_error(ctx, "Provide a song name when using `/lyrics` in DMs.")
+                return
+            player = getattr(self.bot, "_players", {}).get(ctx.guild.id)
+            if player is None or player.current is None:
                 await self._send_error(ctx, "Nothing is currently playing.")
                 return
             track = player.current
