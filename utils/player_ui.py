@@ -1035,9 +1035,9 @@ class LikedSongLayout(ui.LayoutView):
             return
         try:
             await player.connect(user_voice.channel)
-        except (discord.Forbidden, discord.HTTPException):
+        except (discord.Forbidden, discord.HTTPException, TimeoutError, discord.ClientException):
             await interaction.followup.send(
-                view=StudioCardLayout(self.brand, f"{self.brand.symbol} ALERT", "Cannot join your voice channel.", color=self.brand.error_color),
+                view=StudioCardLayout(self.brand, f"{self.brand.symbol} ALERT", "Voice connection timed out or denied — please retry.", color=self.brand.error_color),
                 ephemeral=True,
             )
             return

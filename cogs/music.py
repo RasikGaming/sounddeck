@@ -233,9 +233,15 @@ class MusicCog(commands.Cog):
 
         try:
             await connect_task
-        except (discord.Forbidden, discord.HTTPException):
+        except (discord.Forbidden, discord.HTTPException, TimeoutError, asyncio.TimeoutError, discord.ClientException) as exc:
             resolve_task.cancel()
-            err = self._error_card("Cannot join your voice channel.")
+            resolve_task.add_done_callback(lambda t: None if t.cancelled() else t.exception())
+            print(f"[voice] /play connect failed in guild {ctx.guild.id}: {type(exc).__name__}: {exc}", flush=True)
+            is_to = isinstance(exc, (TimeoutError, asyncio.TimeoutError))
+            err = self._error_card(
+                "Voice connection timed out — please retry in a few seconds."
+                if is_to else "Cannot join your voice channel."
+            )
             if searching_msg:
                 try:
                     await searching_msg.edit(view=err)
@@ -591,9 +597,14 @@ class MusicCog(commands.Cog):
         player = get_player(self.bot, ctx.guild.id)
         try:
             action = await player.move_to(target_chan)
-        except (discord.Forbidden, discord.HTTPException):
+        except (discord.Forbidden, discord.HTTPException, TimeoutError, asyncio.TimeoutError, discord.ClientException) as exc:
+            print(f"[voice] /join failed in guild {ctx.guild.id}: {type(exc).__name__}: {exc}", flush=True)
+            is_to = isinstance(exc, (TimeoutError, asyncio.TimeoutError))
             await self._send_v2(
-                ctx, self._error_card(f"I don't have permission to join {target_chan.mention}.")
+                ctx, self._error_card(
+                    "Voice connection timed out — please retry in a few seconds."
+                    if is_to else f"I don't have permission to join {target_chan.mention}."
+                )
             )
             return
 
@@ -858,8 +869,13 @@ class MusicCog(commands.Cog):
         player = get_player(self.bot, ctx.guild.id)
         try:
             await player.connect(ctx.author.voice.channel)
-        except (discord.Forbidden, discord.HTTPException):
-            await self._send_v2(ctx, self._error_card("Cannot join your voice channel."))
+        except (discord.Forbidden, discord.HTTPException, TimeoutError, asyncio.TimeoutError, discord.ClientException) as exc:
+            print(f"[voice] /playliked connect failed in guild {ctx.guild.id}: {type(exc).__name__}: {exc}", flush=True)
+            is_to = isinstance(exc, (TimeoutError, asyncio.TimeoutError))
+            await self._send_v2(ctx, self._error_card(
+                "Voice connection timed out — please retry in a few seconds."
+                if is_to else "Cannot join your voice channel."
+            ))
             return
 
         if saved_title and is_suspicious_artist_or_title(saved_artist or "", saved_title):
@@ -1227,7 +1243,15 @@ class MusicCog(commands.Cog):
         if player.is_actively_running() and not await self._require_control(ctx, player):
             return
         await player.apply_guild_settings()
-        await player.connect(ctx.author.voice.channel)
+        try:
+            await player.connect(ctx.author.voice.channel)
+        except (discord.Forbidden, discord.HTTPException, TimeoutError, asyncio.TimeoutError, discord.ClientException) as exc:
+            print(f"[voice] /import connect failed in guild {ctx.guild.id}: {type(exc).__name__}: {exc}", flush=True)
+            is_to = isinstance(exc, (TimeoutError, asyncio.TimeoutError))
+            return await self._send_v2(ctx, self._error_card(
+                "Voice connection timed out — please retry in a few seconds."
+                if is_to else "Cannot join your voice channel."
+            ))
         tracks = [
             Track(
                 title=e["title"] or "Unknown Title",

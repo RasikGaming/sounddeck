@@ -1,4 +1,10 @@
 # Changelog
+## v1.2.8 - 2026-12-24
+- Fixed unhandled voice `TimeoutError` / `ClientException` crashing `/play`, `/join`, `/playliked`, `/import`, and Liked `Queue All`; added stale-`vc` cleanup + automatic 2-attempt retry in `MusicPlayer.connect()`.
+- Added explicit failure diagnostics for `_start_playback()` (`no stream_url`, `vc disconnected`, `empty audio`, `vc.play() failed`), stopped autoplay loops when `vc.is_connected()` is false, and blocked caching empty `stream_url` entries in `_download_target()`.
+- Fixed `_parse_title_and_artist()` on archive-label VEVO channels (e.g. `LegacyRecordingsVEVO`) and spaceless `ArtistVEVO` channels (preserving `Movie - Song` labels like Sony Music India).
+- Added `instrumentalness` (`1.4x`) + raised `valence` (`2.0x`) weight in ReccoBeats scoring and bumped ReccoBeats timeout `4.0s` -> `6.0s`.
+
 ## v1.2.7 - 2026-12-23
 - Replaced dead ListenBrainz/MusicBrainz/Deezer quoted search calls with Deezer Artist Radio (`limit=40`) re-ranked by cached, rate-limited ReccoBeats audio-feature distance + popularity tie-break (plus guaranteed fallback so autoplay never returns empty).
 - Fixed `"the"` stopword artist matching bug in ReccoBeats lookups and added optional zero-default `LASTFM_API_KEY` (`track.getSimilar`) support.

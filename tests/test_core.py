@@ -566,3 +566,55 @@ def test_rb_stopword_match_and_feature_dist():
     ballad = {"energy": 0.47, "valence": 0.52, "danceability": 0.54, "acousticness": 0.42, "tempo": 99}
     dance_pop = {"energy": 0.90, "valence": 0.85, "danceability": 0.82, "acousticness": 0.03, "tempo": 132}
     assert _rb_feature_dist(seed, ballad) < _rb_feature_dist(seed, dance_pop)
+
+
+def test_archive_label_vevo_splits_artist_and_title():
+    from utils.audio_source import AudioSourceManager
+    t1, a1 = AudioSourceManager._parse_title_and_artist(
+        {"title": "Harold Faltermeyer - Top Gun Anthem", "uploader": "LegacyRecordingsVEVO"}
+    )
+    assert t1 == "Top Gun Anthem" and a1 == "Harold Faltermeyer"
+
+    t2, a2 = AudioSourceManager._parse_title_and_artist(
+        {"title": "Taylor Swift - Blank Space (Official Video)", "uploader": "TaylorSwiftVEVO"}
+    )
+    assert t2 == "Blank Space" and a2 == "Taylor Swift"
+
+    t3, a3 = AudioSourceManager._parse_title_and_artist(
+        {"title": "Go Goa Gone - Babaji Ki Booti", "uploader": "Sony Music India"}
+    )
+    assert t3 == "Go Goa Gone - Babaji Ki Booti" and a3 == "Sony Music India"
+
+
+def test_player_connect_retries_once_on_timeout(monkeypatch):
+    import asyncio, types
+    import utils.player as player_mod
+
+    orig_sleep = asyncio.sleep
+    async def fast_sleep(_s):
+        await orig_sleep(0)
+
+    monkeypatch.setattr(player_mod.asyncio, "sleep", fast_sleep)
+
+    async def _run():
+        attempts = []
+        class FakeVC:
+            channel = None
+            def is_connected(self):
+                return True
+            async def disconnect(self, force=False):
+                await orig_sleep(0)
+
+        class FakeChan:
+            async def connect(self, self_deaf=True, timeout=15.0):
+                attempts.append(timeout)
+                if len(attempts) == 1:
+                    raise TimeoutError("handshake timeout")
+                return FakeVC()
+
+        bot = types.SimpleNamespace(brand=None, get_guild=lambda _i: None, _players={})
+        pl = player_mod.MusicPlayer(bot, 42)
+        await pl.connect(FakeChan())
+        assert attempts == [15.0, 20.0]
+
+    asyncio.run(_run())

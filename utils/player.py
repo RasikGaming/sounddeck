@@ -172,13 +172,31 @@ class MusicPlayer:
         vc = self._get_voice_client()
         if vc is not None and not vc.is_connected():
             try:
-                await vc.disconnect(force=True)
+                await asyncio.wait_for(vc.disconnect(force=True), timeout=5.0)
             except Exception:
                 pass
             vc = None
 
         if vc is None:
-            vc = await channel.connect(self_deaf=True, timeout=15.0)
+            last_exc = None
+            for attempt in range(2):
+                try:
+                    vc = await channel.connect(self_deaf=True, timeout=15.0 if attempt == 0 else 20.0)
+                    last_exc = None
+                    break
+                except (TimeoutError, asyncio.TimeoutError, discord.ClientException) as exc:
+                    last_exc = exc
+                    print(f"[voice] Guild {self.guild_id}: connect attempt {attempt + 1} failed ({type(exc).__name__}: {exc})", flush=True)
+                    stale = self._get_voice_client()
+                    if stale is not None:
+                        try:
+                            await asyncio.wait_for(stale.disconnect(force=True), timeout=5.0)
+                        except Exception:
+                            pass
+                    if attempt == 0:
+                        await asyncio.sleep(1.0)
+            if last_exc is not None or vc is None:
+                raise last_exc or TimeoutError("Voice connection timed out")
         elif vc.channel != channel:
             await vc.move_to(channel)
 
@@ -500,7 +518,8 @@ class MusicPlayer:
         self._cancel_progress_task()
         self._cancel_prefetch_task()
 
-        if finished and self.autoplay and self._get_voice_client() is not None:
+        vc_ap = self._get_voice_client()
+        if finished and self.autoplay and vc_ap is not None and vc_ap.is_connected():
             recent_urls = {t.webpage_url for t in self.history if t.webpage_url}
             if finished.webpage_url:
                 recent_urls.add(finished.webpage_url)
@@ -554,6 +573,10 @@ class MusicPlayer:
 
                 pool_ordered.sort(key=lambda x: x[0])
                 for _prio, entry, w_url, raw_url, clean_t, clean_a in pool_ordered[:6]:
+                    vc_chk = self._get_voice_client()
+                    if vc_chk is None or not vc_chk.is_connected():
+                        print(f"[autoplay] Guild {self.guild_id}: voice disconnected, aborting autoplay.", flush=True)
+                        break
                     track = Track(
                         title=clean_t,
                         artist=clean_a,
@@ -730,13 +753,15 @@ class MusicPlayer:
                     if not track.duration and match.get("duration"):
                         track.duration = match["duration"]
                 else:
+                    print(f"[player] Guild {self.guild_id}: no stream_url for '{track.artist} - {track.title}' (match={bool(match)}, url={track.webpage_url})", flush=True)
                     self._starting_playback = False
                     if fallback_on_fail:
                         await self.play_next()
                     return False
 
             vc = self._get_voice_client()
-            if vc is None:
+            if vc is None or not vc.is_connected():
+                print(f"[player] Guild {self.guild_id}: vc missing/disconnected before play for '{track.title}'", flush=True)
                 self.current = None
                 self._cancel_progress_task()
                 return False
@@ -769,6 +794,7 @@ class MusicPlayer:
                     if hasattr(source, "wait_until_ready"):
                         await source.wait_until_ready()
                 if hasattr(source, "has_audio") and not source.has_audio():
+                    print(f"[player] Guild {self.guild_id}: invalid/empty audio source for '{track.title}'", flush=True)
                     source.cleanup()
                     self._starting_playback = False
                     if fallback_on_fail:
@@ -807,6 +833,7 @@ class MusicPlayer:
                 await asyncio.sleep(0.35)
 
             if not played:
+                print(f"[player] Guild {self.guild_id}: vc.play() failed/disconnected after retries for '{track.title}'", flush=True)
                 source.cleanup()
                 self.current = None
                 self._cancel_progress_task()

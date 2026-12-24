@@ -274,13 +274,25 @@ def _rb_artist_matches(target_artist: str, candidate_artists: list[dict]) -> boo
     return False
 
 
+_ARCHIVE_LABEL_RE = re.compile(
+    r"(?:legacy\s*recordings|recordingsvevo|recordsvevo|musicvevo|"
+    r"rhino|warner\s*(?:music|records)|universal\s*music|atlantic\s*records|"
+    r"columbia\s*records|rca\s*records|epic\s*records|capitol\s*records|"
+    r"interscope|republic\s*records|polydor|parlophone|def\s*jam|elektra|"
+    r"sub\s*pop|arista|island\s*records|virgin\s*records|napalm\s*records|"
+    r"nuclear\s*blast|roadrunner\s*records|epitaph\s*records|monstercat)",
+    re.IGNORECASE,
+)
+
+
 def _rb_feature_dist(f1: dict, f2: dict) -> float:
     e = abs(float(f1.get("energy") or 0.0) - float(f2.get("energy") or 0.0))
     v = abs(float(f1.get("valence") or 0.0) - float(f2.get("valence") or 0.0))
     d = abs(float(f1.get("danceability") or 0.0) - float(f2.get("danceability") or 0.0))
     ac = abs(float(f1.get("acousticness") or 0.0) - float(f2.get("acousticness") or 0.0))
+    ins = abs(float(f1.get("instrumentalness") or 0.0) - float(f2.get("instrumentalness") or 0.0))
     t = abs(float(f1.get("tempo") or 0.0) - float(f2.get("tempo") or 0.0)) / 180.0
-    return math.sqrt(2.0 * e * e + 1.8 * v * v + 1.0 * d * d + 1.2 * ac * ac + 1.0 * t * t)
+    return math.sqrt(2.0 * e * e + 2.0 * v * v + 1.0 * d * d + 1.2 * ac * ac + 1.4 * ins * ins + 1.0 * t * t)
 
 
 def _get_radio_session() -> aiohttp.ClientSession:
@@ -725,14 +737,20 @@ class AudioSourceManager:
 
         cleaned_title = cls._clean_song_title(raw_title)
 
+        ch_c = re.sub(r"[^a-z0-9]+", "", (channel or "").lower())
+        is_archive_lbl = bool(_ARCHIVE_LABEL_RE.search(raw_channel or ""))
         for delimiter in (" - ", " – ", " — "):
             if delimiter in cleaned_title:
                 left, right = [p.strip() for p in cleaned_title.split(delimiter, 1)]
                 if not left or not right:
                     continue
-                if channel and (channel.lower() in right.lower() or right.lower() in channel.lower()):
+                l_c = re.sub(r"[^a-z0-9]+", "", left.lower())
+                r_c = re.sub(r"[^a-z0-9]+", "", right.lower())
+                if len(ch_c) >= 3 and (ch_c in r_c or r_c in ch_c):
                     return cls._clean_song_title(left), cls._clean_artist_label(right)
-                if channel and (channel.lower() in left.lower() or left.lower() in channel.lower()):
+                if len(ch_c) >= 3 and (ch_c in l_c or l_c in ch_c):
+                    return cls._clean_song_title(right), cls._clean_artist_label(left)
+                if is_archive_lbl and 2 <= len(left) <= 45 and 2 <= len(right) <= 75:
                     return cls._clean_song_title(right), cls._clean_artist_label(left)
                 return f"{left} - {right}", (channel or left)
 
@@ -989,6 +1007,9 @@ class AudioSourceManager:
             return None
 
         res = self._entry_to_dict(entry)
+        if not res.get("stream_url"):
+            print(f"[yt-dlp] Empty stream_url after download for '{target}' (vid={res.get('vid_id', '')})", flush=True)
+            return None
         _vault_store(cache_key, res, vid_id=res.get("vid_id", ""))
         return res
 
@@ -1193,7 +1214,7 @@ class AudioSourceManager:
             hdrs = {"Accept": "application/json"}
             try:
                 q = urllib.parse.urlencode({"searchText": clean_t, "size": "20"})
-                async with sess.get(f"https://api.reccobeats.com/v1/track/search?{q}", headers=hdrs, timeout=aiohttp.ClientTimeout(total=4.0)) as r:
+                async with sess.get(f"https://api.reccobeats.com/v1/track/search?{q}", headers=hdrs, timeout=aiohttp.ClientTimeout(total=6.0)) as r:
                     if r.status == 429:
                         _RB_COOLDOWN_UNTIL = time.time() + 30.0
                         return None
@@ -1212,7 +1233,7 @@ class AudioSourceManager:
 
                 if not rb_id and is_seed:
                     aq = urllib.parse.urlencode({"searchText": artist, "size": "8"})
-                    async with sess.get(f"https://api.reccobeats.com/v1/artist/search?{aq}", headers=hdrs, timeout=aiohttp.ClientTimeout(total=4.0)) as ra:
+                    async with sess.get(f"https://api.reccobeats.com/v1/artist/search?{aq}", headers=hdrs, timeout=aiohttp.ClientTimeout(total=6.0)) as ra:
                         if ra.status == 429:
                             _RB_COOLDOWN_UNTIL = time.time() + 30.0
                             return None
@@ -1220,7 +1241,7 @@ class AudioSourceManager:
                             arts = ((await ra.json(content_type=None)) or {}).get("content") or []
                             pa = next((x for x in arts if str(x.get("name") or "").strip().lower() == artist.lower()), arts[0] if arts else None)
                             if pa and pa.get("id"):
-                                async with sess.get(f"https://api.reccobeats.com/v1/artist/{pa['id']}/track?page=0&size=50", headers=hdrs, timeout=aiohttp.ClientTimeout(total=4.0)) as rt:
+                                async with sess.get(f"https://api.reccobeats.com/v1/artist/{pa['id']}/track?page=0&size=50", headers=hdrs, timeout=aiohttp.ClientTimeout(total=6.0)) as rt:
                                     if rt.status == 200:
                                         rows = ((await rt.json(content_type=None)) or {}).get("content") or []
                                         best = None
@@ -1237,7 +1258,7 @@ class AudioSourceManager:
                     return None
 
                 await asyncio.sleep(0.12)
-                async with sess.get(f"https://api.reccobeats.com/v1/track/{rb_id}/audio-features", headers=hdrs, timeout=aiohttp.ClientTimeout(total=4.0)) as rf:
+                async with sess.get(f"https://api.reccobeats.com/v1/track/{rb_id}/audio-features", headers=hdrs, timeout=aiohttp.ClientTimeout(total=6.0)) as rf:
                     if rf.status == 429:
                         _RB_COOLDOWN_UNTIL = time.time() + 30.0
                         return None
