@@ -103,39 +103,39 @@ _DEFAULT_UA = (
 DSP_PRESETS: dict[str, tuple[str, str, float, str]] = {
     "studio": (
         "Studio Master",
-        "48kHz Compand",
+        "48kHz Transparent",
         1.0,
-        "compand=attacks=0.02:decays=0.2:points=-80/-80|-45/-30|-20/-10|-10/-4|0/0:soft-knee=6",
+        "alimiter=limit=0.95:attack=5:release=50:level=disabled",
     ),
     "bass": (
         "Sub-Bass Boost",
-        "+5dB 65Hz Shelf",
+        "+4.5dB 65Hz Warm",
         1.0,
-        "equalizer=f=65:width_type=h:width=90:g=5,compand=attacks=0.02:decays=0.2:points=-80/-80|-45/-30|-20/-10|-10/-5|0/-1:soft-knee=6",
+        "volume=-3dB,equalizer=f=65:width_type=h:width=90:g=4.5,alimiter=limit=0.95:attack=5:release=50:level=disabled",
     ),
     "vocal": (
         "Vocal Clarity",
         "Presence + HPF",
         1.0,
-        "highpass=f=85,equalizer=f=2800:width_type=h:width=1600:g=3.5,compand=attacks=0.02:decays=0.2:points=-80/-80|-45/-30|-20/-10|-10/-4|0/0:soft-knee=6",
+        "highpass=f=85,volume=-2dB,equalizer=f=2800:width_type=h:width=1600:g=3,alimiter=limit=0.95:attack=5:release=50:level=disabled",
     ),
     "slowed": (
         "Slowed + Reverb",
         "0.86x + Hall",
         0.86,
-        "asetrate=48000*0.86,aresample=48000,aecho=0.8:0.88:55:0.4,compand=attacks=0.02:decays=0.2:points=-80/-80|-45/-30|-20/-10|-10/-4|0/0:soft-knee=6",
+        "asetrate=48000*0.86,aresample=48000,aecho=0.8:0.88:55:0.35,alimiter=limit=0.95:attack=5:release=50:level=disabled",
     ),
     "nightcore": (
         "Nightcore",
         "1.20x Speed/Pitch",
         1.20,
-        "asetrate=48000*1.20,aresample=48000,compand=attacks=0.02:decays=0.2:points=-80/-80|-45/-30|-20/-10|-10/-4|0/0:soft-knee=6",
+        "asetrate=48000*1.20,aresample=48000,alimiter=limit=0.95:attack=5:release=50:level=disabled",
     ),
     "8d": (
         "8D Spatial",
         "Binaural Orbit",
         1.0,
-        "apulsator=hz=0.125,compand=attacks=0.02:decays=0.2:points=-80/-80|-45/-30|-20/-10|-10/-4|0/0:soft-knee=6",
+        "apulsator=hz=0.125,alimiter=limit=0.95:attack=5:release=50:level=disabled",
     ),
     "flat": (
         "Pure Flat",
@@ -153,8 +153,8 @@ def get_dsp_info(mode: str) -> tuple[str, str, float, str]:
 def build_ffmpeg_options(dsp_mode: str = "studio") -> str:
     _, _, _, af = get_dsp_info(dsp_mode)
     if af:
-        return f'-vn -threads 2 -loglevel error -filter:a "{af}" -ar 48000 -ac 2'
-    return "-vn -threads 2 -loglevel error -ar 48000 -ac 2"
+        return f'-vn -threads 1 -loglevel error -filter:a "{af}" -ar 48000 -ac 2'
+    return "-vn -threads 1 -loglevel error -ar 48000 -ac 2"
 
 
 YDL_VAULT_DOWNLOAD = {
@@ -244,6 +244,21 @@ _RB_FEAT_CACHE: dict[tuple[str, str], dict | None] = {}
 _RB_SEM_MAP: dict[int, asyncio.Semaphore] = {}
 _RB_COOLDOWN_UNTIL: float = 0.0
 _ARTIST_STOPWORDS = {"the", "a", "an", "and", "of", "dj", "mc", "feat", "ft"}
+
+
+_YOUTUBE_HOSTS = frozenset({
+    "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be",
+})
+
+
+def _is_youtube_url(url: str) -> bool:
+    if not url:
+        return False
+    parsed = urllib.parse.urlparse(url.strip())
+    if parsed.scheme.lower() not in ("http", "https"):
+        return False
+    host = (parsed.hostname or "").strip().lower()
+    return host in _YOUTUBE_HOSTS
 
 
 def _get_rb_sem() -> asyncio.Semaphore:
@@ -1126,6 +1141,8 @@ class AudioSourceManager:
 
     async def _recover_yt_song_seed(self, webpage_url: str, fallback_title: str) -> tuple[str, str]:
         """Extract real (artist, title) from YouTube Content-ID tags or description credits (any genre/edit)."""
+        if not _is_youtube_url(webpage_url):
+            return "", ""
         vid_m = re.search(r"(?:v=|youtu\.be/)([A-Za-z0-9_-]{11})", webpage_url or "")
         if not vid_m:
             return "", ""
@@ -1375,7 +1392,7 @@ class AudioSourceManager:
                 resolved_ids.append(aid)
                 break
 
-        if not resolved_ids and webpage_url and ("youtube.com" in webpage_url or "youtu.be" in webpage_url):
+        if not resolved_ids and _is_youtube_url(webpage_url):
             rec_a, rec_t = await self._recover_yt_song_seed(webpage_url, title)
             if rec_a and rec_t:
                 for cand_a, cand_t in ((rec_a, rec_t), (rec_t, rec_a)):
@@ -1791,7 +1808,7 @@ class AudioSourceManager:
             valid = os.path.getsize(url) > 1024
         else:
             before_options = (
-                "-nostdin -reconnect 1 -reconnect_streamed 1 "
+                "-nostdin -rw_timeout 5000000 -reconnect 1 -reconnect_streamed 1 "
                 "-reconnect_on_network_error 1 -reconnect_delay_max 5"
             )
             if seek_to is not None and float(seek_to) > 0:

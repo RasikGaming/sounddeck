@@ -1,4 +1,9 @@
 # Changelog
+## v1.2.9 - 2026-12-24
+- Eliminated first-30s volume pumping and clipping by replacing aggressive `compand` upward compression across all DSP presets with transparent `alimiter=limit=0.95:attack=5:release=50:level=disabled` + pre-gain headroom (`-3dB` Bass, `-2dB` Vocal).
+- Reduced intro stutter/contention by switching FFmpeg to `-threads 1`, adding `-rw_timeout 5000000` on remote fallback streams, and delaying next-track prefetch from `2.0s` to `12.0s`.
+- Fixed CodeQL alert #8 (`py/incomplete-url-substring-sanitization`) in `utils/audio_source.py` with strict `urlparse()` + exact YouTube hostname allowlist (`_is_youtube_url`).
+
 ## v1.2.8 - 2026-12-24
 - Fixed unhandled voice `TimeoutError` / `ClientException` crashing `/play`, `/join`, `/playliked`, `/import`, and Liked `Queue All`; added stale-`vc` cleanup + automatic 2-attempt retry in `MusicPlayer.connect()`.
 - Added explicit failure diagnostics for `_start_playback()` (`no stream_url`, `vc disconnected`, `empty audio`, `vc.play() failed`), stopped autoplay loops when `vc.is_connected()` is false, and blocked caching empty `stream_url` entries in `_download_target()`.

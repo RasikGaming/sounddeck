@@ -351,7 +351,7 @@ class MusicPlayer:
 
     async def _prefetch_next_subprocess(self):
         try:
-            await asyncio.sleep(2.0)
+            await asyncio.sleep(12.0)
             if not self.queue:
                 return
             nxt = self.queue[0]

@@ -618,3 +618,26 @@ def test_player_connect_retries_once_on_timeout(monkeypatch):
         assert attempts == [15.0, 20.0]
 
     asyncio.run(_run())
+
+
+def test_is_youtube_url_strict_host_check():
+    from utils.audio_source import _is_youtube_url
+    assert _is_youtube_url("https://www.youtube.com/watch?v=0scMZIDBLMg") is True
+    assert _is_youtube_url("https://music.youtube.com/watch?v=0scMZIDBLMg") is True
+    assert _is_youtube_url("https://youtu.be/0scMZIDBLMg") is True
+    assert _is_youtube_url("https://evil.com/?q=youtube.com") is False
+    assert _is_youtube_url("https://evil-youtube.com/watch?v=0scMZIDBLMg") is False
+    assert _is_youtube_url("http://youtube.com.evil.com/watch?v=0scMZIDBLMg") is False
+    assert _is_youtube_url("javascript://youtube.com/%0aalert(1)") is False
+    assert _is_youtube_url("") is False
+
+
+def test_dsp_presets_have_no_pumping_compand():
+    from utils.audio_source import DSP_PRESETS, build_ffmpeg_options
+    for mode, (_name, _spec, _spd, af) in DSP_PRESETS.items():
+        assert "compand" not in af, f"{mode} still uses pumping compand"
+        if mode != "flat":
+            assert "alimiter=limit=0.95:attack=5:release=50:level=disabled" in af
+    assert "-threads 1" in build_ffmpeg_options("studio")
+    assert "volume=-3dB" in build_ffmpeg_options("bass")
+    assert "volume=-2dB" in build_ffmpeg_options("vocal")
