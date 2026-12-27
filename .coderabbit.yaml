@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: "en-US"
+reviews:
+  profile: "chill"
+  high_level_summary: true
+  review_status: true
+  collapse_walkthrough: true
+  sequence_diagrams: false
+  poem: false
+  path_filters:
+    - "!assets/**"
+    - "!docs/*.png"
+    - "!docs/*.gif"
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+  path_instructions:
+    - path: "requirements*.txt"
+      instructions: "NEVER recommend upgrading davey to >=0.2.0; davey 0.2.x breaks discord.py 2.7.1 DAVE E2EE keys (green ring + silence)."
+    - path: "Dockerfile"
+      instructions: "Keep the non-root USER sounddeck directive and IPv4 curl timeouts for ARM64/x86_64 builds."
+    - path: "locales/*.json"
+      instructions: "Only flag invalid UTF-8 JSON, UTF-8 BOM, empty values, or key mismatch against locales/en.json. Skip stylistic wording nitpicks."
+    - path: "**/*.py"
+      instructions: "Flag blocking sync I/O (requests/urllib/time.sleep/psutil.cpu_percent(interval=1)), run_coroutine_threadsafe().result() on the main loop, URL substring checks (require urllib.parse.urlparse exact hostname allowlists), asyncio task self-cancellation inside disconnect(), missing DJ/same-VC guards, and get_player() creating idle zombie players in public mode instead of bot._players.get()."
+    - path: "tests/**/*.py"
+      instructions: "Flag direct aliasing of mutable module caches (e.g. cfg._LOCALE_CACHE), recursive monkeypatching of asyncio.sleep, and leaked asyncio tasks."
+chat:
+  auto_reply: true
