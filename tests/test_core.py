@@ -641,3 +641,35 @@ def test_dsp_presets_have_no_pumping_compand():
     assert "-threads 1" in build_ffmpeg_options("studio")
     assert "volume=-3dB" in build_ffmpeg_options("bass")
     assert "volume=-2dB" in build_ffmpeg_options("vocal")
+
+
+def test_lyrics_paginate_and_lrc_edge_cases():
+    from cogs.lyrics import LyricsCog, _parse_lrc_timestamps
+
+    # Empty and whitespace-only lyrics return no pages.
+    assert LyricsCog._paginate("") == []
+    assert LyricsCog._paginate("   \n\n  ") == []
+
+    # Long multi-line text splits across multiple pages.
+    lines = [f"Line {i:03d} " + ("x" * 100) for i in range(30)]
+    pages = LyricsCog._paginate("\n".join(lines))
+    assert len(pages) >= 2
+    assert all(p.strip() for p in pages)
+
+    # Single line longer than page limit is kept intact on its own page.
+    long_line = "a" * 1600
+    assert LyricsCog._paginate(long_line) == [long_line]
+
+    # Malformed LRC lines are skipped and multi-digit minutes are parsed.
+    lrc = "\n".join([
+        "not a timestamp",
+        "[bad:00.00] Ignored",
+        "[00:05.00]",
+        "[12:34.50] Multi digit",
+        "[100:01.25] Three digit",
+    ])
+    assert _parse_lrc_timestamps(lrc) == [
+        (754.5, "Multi digit"),
+        (6001.25, "Three digit"),
+    ]
+    assert _parse_lrc_timestamps("") == []
