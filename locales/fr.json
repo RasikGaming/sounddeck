@@ -1,0 +1,10 @@
+{
+  "alert_title": "ALERTE STUDIO",
+  "join_vc_first": "Rejoins d'abord un salon vocal !",
+  "nothing_playing": "Rien n'est en cours de lecture.",
+  "queue_empty": "La file d'attente à venir est vide.",
+  "no_matches": "Aucun flux audio correspondant trouvé.",
+  "no_permission_vc": "Je n'ai pas la permission de rejoindre ce salon vocal.",
+  "dj_only": "Seul un DJ ou quelqu'un dans le même salon vocal peut faire ça.",
+  "rate_limited": "Doucement - attends un moment avant de réessayer."
+}
