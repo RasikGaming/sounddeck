@@ -59,7 +59,7 @@ Import `pelican-egg-sounddeck.json` and upload the repo into `/home/container`.
 
 ## Scaling & Private Multi-Server Tips
 - **One Bot, Multiple Private Servers (No Verification Needed):** Set `BOT_MODE=public`, toggle **Public Bot = OFF** in Discord Developer Portal, and list your servers in `ALLOWED_GUILD_IDS=id1,id2,id3`.
-- **Avoiding YouTube `429` on True Public Hosts:** Configure multi-node `LAVALINK_NODES` JSON failover, enable IPv6 `/64` `ratelimit.ipBlocks` in `lavalink/application.yml`, run the `--profile selfhost-cipher` `yt-cipher` sidecar, or set `YT_PROXY`.
+- **Avoiding YouTube `429` on True Public Hosts:** Configure multi-node `LAVALINK_NODES` JSON failover, enable IPv6 `/64` `ratelimit.ipBlocks` in `lavalink/application.yml`, run the `--profile selfhost-cipher` `yt-cipher` sidecar ([setup guide](docs/lavalink.md)), or set `YT_PROXY`.
 
 ## Public Beta & Bug Testing
 SoundDeck is in active open-source beta (**`v1.2.x`** on the road to **`v2.0.0`**). Self-hosters and developers are welcome to test `single` / `fleet` / `public` deployments on `native` or `lavalink` backends and report bugs via **[GitHub Issues](https://github.com/RasikGaming/sounddeck/issues/new?template=bug_report.yml)** (include `BOT_MODE`, `AUDIO_BACKEND`, version tag, and scrubbed logs).
