@@ -1,0 +1,10 @@
+{
+  "alert_title": "STÜDYO UYARISI",
+  "join_vc_first": "Önce bir ses kanalına katılın.",
+  "nothing_playing": "Şu anda çalan bir parça yok.",
+  "queue_empty": "Sırada bekleyen parça yok.",
+  "no_matches": "Eşleşen ses akışı bulunamadı.",
+  "no_permission_vc": "Bu ses kanalına katılma iznim yok.",
+  "dj_only": "Bu işlemi yalnızca DJ’ler veya aynı ses kanalındaki kullanıcılar yapabilir.",
+  "rate_limited": "Çok sık istek gönderiyorsunuz. Biraz bekleyip yeniden deneyin."
+}
