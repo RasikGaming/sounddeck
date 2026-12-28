@@ -54,6 +54,8 @@ docker compose up -d --build
 docker compose --profile lavalink up -d --build
 ~~~
 
+To use PostgreSQL instead of SQLite, see [PostgreSQL setup and backups](docs/postgresql.md).
+
 ### Option 3 - Pelican / Pterodactyl Panel
 Import `pelican-egg-sounddeck.json` and upload the repo into `/home/container`.
 
