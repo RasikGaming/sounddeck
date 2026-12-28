@@ -673,3 +673,28 @@ def test_lyrics_paginate_and_lrc_edge_cases():
         (6001.25, "Three digit"),
     ]
     assert _parse_lrc_timestamps("") == []
+
+
+def test_load_locale_fallback_and_t():
+    import utils.config as cfg
+
+    orig_cache = dict(cfg._LOCALE_CACHE)
+    try:
+        cfg._LOCALE_CACHE.clear()
+        en = dict(cfg.load_locale("en"))
+        assert isinstance(en, dict) and "alert_title" in en
+
+        cfg._LOCALE_CACHE.clear()
+        fallback = cfg.load_locale("xx_missing_locale")
+        assert fallback == en
+
+        cfg._LOCALE_CACHE.clear()
+        hi = cfg.load_locale("hi")
+        assert isinstance(hi, dict) and set(hi.keys()) == set(en.keys())
+
+        cfg._LOCALE_CACHE.clear()
+        assert cfg.t("nonexistent_key_123", "Fallback Text") == "Fallback Text"
+        assert cfg.t("nonexistent_key_123") == "nonexistent_key_123"
+    finally:
+        cfg._LOCALE_CACHE.clear()
+        cfg._LOCALE_CACHE.update(orig_cache)
