@@ -4,6 +4,7 @@
 
 **Studio-grade, open-source Discord music engine** with a unified Components V2 hardware deck, dual **Native FFmpeg / Lavalink v4.3+ (DAVE E2EE)** backends, **zero-CDN local icon & animated banner generation**, universal multi-platform link resolution, and **zero paywalls or vote locks**.
 
+[![Release](https://img.shields.io/github/v/release/RasikGaming/sounddeck?cacheSeconds=300)](https://github.com/RasikGaming/sounddeck/releases/latest)
 [![SoundDeck CI](https://github.com/RasikGaming/sounddeck/actions/workflows/ci.yml/badge.svg)](https://github.com/RasikGaming/sounddeck/actions/workflows/ci.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](pyproject.toml)
@@ -25,8 +26,8 @@
 | **`public`** | **`lavalink`** (**v4.3.0 + Wavelink 3.5+ (youtube-plugin 1.18.2 + SponsorBlock 3.0.1)**) | Unlimited servers - AutoSharded, DAVE E2EE, SponsorBlock, 60s resume |
 
 ## Powered by Open Ecosystem Packages
-- **[`uni-music-links`](https://pypi.org/project/uni-music-links/)** (`MIT`) — Zero-key async music link resolver
-- **[`cv2-audio-deck`](https://pypi.org/project/cv2-audio-deck/)** (`MIT`) — Components V2 music deck UI kit & Zero-CDN asset generator
+- **[`uni-music-links`](https://pypi.org/project/uni-music-links/)** (`MIT`) — Zero-key async music link resolver [![PyPI](https://img.shields.io/pypi/v/uni-music-links.svg?cacheSeconds=300)](https://pypi.org/project/uni-music-links/)
+- **[`cv2-audio-deck`](https://pypi.org/project/cv2-audio-deck/)** (`MIT`) — Components V2 music deck UI kit & Zero-CDN asset generator [![PyPI](https://img.shields.io/pypi/v/cv2-audio-deck.svg?cacheSeconds=300)](https://pypi.org/project/cv2-audio-deck/)
 
 ## Core Features
 - **Universal Links:** Spotify (tracks, albums, playlists & shortlinks), **Amazon Music `/embed/`**, Apple Music, Deezer, JioSaavn, Gaana, Wynk, Tidal, SoundCloud & YouTube Playlists.
