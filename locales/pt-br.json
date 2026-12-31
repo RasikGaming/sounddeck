@@ -1,0 +1,10 @@
+{
+  "alert_title": "AVISO DO ESTÚDIO",
+  "join_vc_first": "Entre em um canal de voz primeiro!",
+  "nothing_playing": "Nenhum áudio está tocando no momento.",
+  "queue_empty": "Não há mais faixas na fila.",
+  "no_matches": "Nenhuma transmissão de áudio encontrada para essa busca.",
+  "no_permission_vc": "Não tenho permissão para entrar nesse canal de voz.",
+  "dj_only": "Só um DJ ou alguém no mesmo canal de voz pode fazer isso.",
+  "rate_limited": "Aguarde um instante antes de tentar de novo."
+}
