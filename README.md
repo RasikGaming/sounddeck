@@ -59,6 +59,34 @@ To use PostgreSQL instead of SQLite, see [PostgreSQL setup and backups](docs/pos
 ### Option 3 - Pelican / Pterodactyl Panel
 Import `pelican-egg-sounddeck.json` and upload the repo into `/home/container`.
 
+### Use a custom color without a CDN
+
+After installing the dependencies, run this from the repository root.
+Quote the color so the shell passes the leading `#`.
+
+```sh
+python scripts/generate_assets.py --color "#FF8040" --theme apricot
+```
+
+Set these values in your local `.env` for the first bot. Leave
+`ASSET_BASE_URL` empty so startup uses local files.
+
+```dotenv
+BOT_1_COLOR=0xFF8040
+BOT_1_ASSET_THEME=apricot
+ASSET_BASE_URL=
+```
+
+1. Check for `assets/eq-apricot.gif` and `assets/paused-apricot.png`.
+   If they are missing, check the working directory and theme name.
+2. Restart the bot. Look for `Icons active via cv2-audio-deck: 30`
+   in the startup log and verify the Application Emojis in the Discord
+   Developer Portal. If the count differs, check for `Emoji sync warning`
+   and confirm the bot slot uses the same theme as the generator.
+3. To change the accent while running, use `/config accent_color:#FF8040`.
+   This changes the global accent, including the banner and three dynamic
+   icons. The saved accent takes precedence over `BOT_1_COLOR` at startup.
+
 ## Scaling & Private Multi-Server Tips
 - **One Bot, Multiple Private Servers (No Verification Needed):** Set `BOT_MODE=public`, toggle **Public Bot = OFF** in Discord Developer Portal, and list your servers in `ALLOWED_GUILD_IDS=id1,id2,id3`.
 - **Avoiding YouTube `429` on True Public Hosts:** Configure multi-node `LAVALINK_NODES` JSON failover, enable IPv6 `/64` `ratelimit.ipBlocks` in `lavalink/application.yml`, run the `--profile selfhost-cipher` `yt-cipher` sidecar ([setup guide](docs/lavalink.md)), or set `YT_PROXY`.
