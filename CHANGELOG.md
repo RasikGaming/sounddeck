@@ -1,4 +1,8 @@
 # Changelog
+## v1.2.11 - 2027-01-02
+- Enabled `case_insensitive=True` on `SoundDeckBot` and mixed-case matching in `_dynamic_prefix()` so `pstats`, `Pstats`, `PSTATS`, `p stats`, `P stats`, and mixed-case multi-char prefixes all work consistently.
+- Normalized prefix argument casing (with explicit validation errors) on `/export` (`source`), `/wrapped` (`scope`), and `/config` (`default_dsp`).
+
 ## v1.2.9 - 2026-12-24
 - Eliminated first-30s volume pumping and clipping by replacing aggressive `compand` upward compression across all DSP presets with transparent `alimiter=limit=0.95:attack=5:release=50:level=disabled` + pre-gain headroom (`-3dB` Bass, `-2dB` Vocal).
 - Reduced intro stutter/contention by switching FFmpeg to `-threads 1`, adding `-rw_timeout 5000000` on remote fallback streams, and delaying next-track prefetch from `2.0s` to `12.0s`.

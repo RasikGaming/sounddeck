@@ -1,5 +1,5 @@
 """
-SoundDeck v1.2.10 — Unified Launcher (single | fleet | public) & Zero-CDN Asset Engine
+SoundDeck v1.2.11 — Unified Launcher (single | fleet | public) & Zero-CDN Asset Engine
 """
 
 import os
@@ -135,7 +135,12 @@ async def _dynamic_prefix(bot, message: discord.Message):
         gs = await db.get_guild_settings(message.guild.id)
         if gs.get("prefix"):
             pfx = gs["prefix"]
-    prefixes = list(dict.fromkeys([f"{pfx} ", pfx, f"{pfx.upper()} ", pfx.upper(), f"{pfx.lower()} ", pfx.lower()]))
+    cand = [f"{pfx} ", pfx, f"{pfx.upper()} ", pfx.upper(), f"{pfx.lower()} ", pfx.lower()]
+    content = getattr(message, "content", "") or ""
+    if pfx and len(content) >= len(pfx) and content[:len(pfx)].lower() == pfx.lower():
+        actual = content[:len(pfx)]
+        cand = [f"{actual} ", actual] + cand
+    prefixes = list(dict.fromkeys(cand))
     return commands.when_mentioned_or(*prefixes)(bot, message)
 
 
@@ -153,6 +158,7 @@ class SoundDeckBot(_BASE_BOT_CLS):
             "command_prefix": _dynamic_prefix,
             "intents": intents,
             "help_command": None,
+            "case_insensitive": True,
             "description": f"{brand.name} • {brand.footer}",
         }
         if BOT_MODE == "public":
@@ -599,7 +605,7 @@ async def launch_fleet():
     if not configs:
         print("ERROR: No BOT_1_TOKEN found in .env. Run 'python setup.py' first.", file=sys.stderr, flush=True)
         sys.exit(1)
-    print(f"[startup] Launching SoundDeck v1.2.10 | mode={BOT_MODE} | backend={AUDIO_BACKEND} | bots={len(configs)}", flush=True)
+    print(f"[startup] Launching SoundDeck v1.2.11 | mode={BOT_MODE} | backend={AUDIO_BACKEND} | bots={len(configs)}", flush=True)
     registry: dict[int, SoundDeckBot] = {}
     try:
         await asyncio.gather(*(supervise_bot(c, registry) for c in configs))

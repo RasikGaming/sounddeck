@@ -77,8 +77,12 @@ class ConfigCog(commands.Cog):
                 global_hex_changed = True
             if default_volume is not None:
                 updates["default_volume"] = max(0, min(250, default_volume))
-            if default_dsp and default_dsp in DSP_PRESETS:
-                updates["default_dsp"] = default_dsp
+            if default_dsp:
+                dsp_key = default_dsp.strip().lower()
+                if dsp_key not in DSP_PRESETS:
+                    card = StudioCardLayout(b, f"{b.symbol} INVALID DSP", f"Choose one of: `{', '.join(DSP_PRESETS.keys())}`.", color=b.error_color)
+                    return await (ctx.send(view=card, ephemeral=True) if ctx.interaction else ctx.send(view=card, delete_after=5))
+                updates["default_dsp"] = dsp_key
             if always_on_247 is not None:
                 updates["always_on_247"] = bool(always_on_247)
             if sponsorblock is not None:

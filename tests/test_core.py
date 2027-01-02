@@ -698,3 +698,21 @@ def test_load_locale_fallback_and_t():
     finally:
         cfg._LOCALE_CACHE.clear()
         cfg._LOCALE_CACHE.update(orig_cache)
+
+
+def test_case_insensitive_prefix_and_vars():
+    import asyncio, types
+    import main as main_mod
+
+    mn_src = open("main.py", "r", encoding="utf-8").read()
+    mc_src = open("cogs/music.py", "r", encoding="utf-8").read()
+    cc_src = open("cogs/config_cog.py", "r", encoding="utf-8").read()
+    assert '"case_insensitive": True' in mn_src
+    assert 'src_key = (source or "queue").strip().lower()' in mc_src
+    assert 'sc_key = (scope or "me").strip().lower()' in mc_src
+    assert "dsp_key = default_dsp.strip().lower()" in cc_src
+
+    bot = types.SimpleNamespace(brand=types.SimpleNamespace(prefix="sd"), user=types.SimpleNamespace(id=1))
+    msg = types.SimpleNamespace(guild=None, content="Sd STATS")
+    pfxs = asyncio.run(main_mod._dynamic_prefix(bot, msg))
+    assert "Sd " in pfxs and "Sd" in pfxs and "SD " in pfxs and "sd " in pfxs

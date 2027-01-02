@@ -1172,7 +1172,10 @@ class MusicCog(commands.Cog):
         ok_cd, rem = check_cooldown("export", ctx.author.id, 5.0)
         if not ok_cd:
             return await self._send_v2(ctx, self._error_card(f"Wait `{rem}s` before exporting again."))
-        if source == "liked":
+        src_key = (source or "queue").strip().lower()
+        if src_key not in ("queue", "liked"):
+            return await self._send_v2(ctx, self._error_card("Choose `queue` or `liked`."))
+        if src_key == "liked":
             rows = await db.get_liked_songs(ctx.author.id)
             items = [{"title": r[1], "artist": r[2], "url": r[0], "duration": r[3]} for r in rows]
             fname = "sounddeck-liked.json"
@@ -1200,14 +1203,17 @@ class MusicCog(commands.Cog):
         """See your top artists, top tracks, and total hours listened."""
         await ctx.defer(ephemeral=True)
         b = self.brand
-        uid = ctx.author.id if scope == "me" else None
+        sc_key = (scope or "me").strip().lower()
+        if sc_key not in ("me", "server"):
+            return await self._send_v2(ctx, self._error_card("Choose `me` or `server`."))
+        uid = ctx.author.id if sc_key == "me" else None
         st = await db.get_wrapped_stats(ctx.guild.id, user_id=uid, days=365)
         if st["total_plays"] == 0:
             return await self._send_v2(ctx, self._error_card("No listening history recorded yet."))
         hrs = st["total_seconds"] / 3600.0
         a_lines = "\n".join(f"`#{i}` **{a}** (`{c}x`)" for i, (a, c) in enumerate(st["top_artists"], 1)) or "`-`"
         t_lines = "\n".join(f"`#{i}` **{t[:34]}** - *{a[:18]}* (`{c}x`)" for i, (t, a, c) in enumerate(st["top_tracks"], 1)) or "`-`"
-        label = ctx.author.display_name.upper() if scope == "me" else ctx.guild.name.upper()
+        label = ctx.author.display_name.upper() if sc_key == "me" else ctx.guild.name.upper()
         await self._send_v2(ctx, self._card(
             f"{b_ico(b, 'fire', '*')}  {b.symbol} SOUNDDECK WRAPPED • {label}",
             f"**Total Plays:** `{st['total_plays']}`  |  **Time Listened:** `{hrs:.1f} hrs`\n\n**Top Artists**\n{a_lines}\n\n**Top Tracks**\n{t_lines}",
